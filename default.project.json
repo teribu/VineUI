@@ -1,0 +1,16 @@
+{
+  "name": "VineUI Example",
+  "tree": {
+    "$className": "DataModel",
+    "Lighting": { "$properties": { "Technology": "Voxel" } },
+    "ReplicatedStorage": {
+      "VineUI": { "$path": "src" },
+      "VineUISaveManager": { "$path": "addons/saveManager.luau" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "VineUIExample": { "$path": "tests/test.client.luau" }
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+*.rbxlx.lock
+*.rbxl.lock
+Baseplate.rbxlx
+Example.rbxl
+sourcemap.json
+*.rbxm
+.DS_Store
+Thumbs.db
