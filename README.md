@@ -22,6 +22,8 @@ Made by [**@teribu**](https://github.com/teribu/)
 
 [![VineUI showcase](assets/preview.png)](https://youtu.be/5CR0Zz-Jgn8)
 
+[![VineUI showcase, dark theme](assets/preview_dark.png)](https://youtu.be/5CR0Zz-Jgn8)
+
 *Click the image to watch the showcase video.*
 
 ## Features
