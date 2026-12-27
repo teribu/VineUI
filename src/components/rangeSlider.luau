@@ -12,15 +12,17 @@ local inputTypes = Enum.UserInputType
 
 return function(owner, body, accessory, config)
     local slider = {}
+    local interactive = config.input ~= false
     local minimum = config.min or 0
     local maximum = config.max or 100
     local step = config.step or 1
 
     assert(maximum > minimum and step > 0, "Invalid slider range")
 
-    slider.track = new("TextButton", {
+    slider.track = new(interactive and "TextButton" or "Frame", {
         Name = "Track",
-        Text = "",
+        Text = interactive and "" or nil,
+        Selectable = interactive,
         Size = UDim2.new(1, 0, 0, 24),
         BackgroundTransparency = 1,
         Parent = body,
@@ -37,25 +39,26 @@ return function(owner, body, accessory, config)
         Size = UDim2.new(1, 0, 0, 5),
         BackgroundTransparency = 0.3,
         Parent = slider.track,
-        themeTag = { BackgroundColor3 = "stroke" },
+        themeTag = { BackgroundColor3 = "color.stroke" },
     }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local fill = new("Frame", {
         Name = "Fill",
         BackgroundTransparency = 0,
         Parent = rail,
-        themeTag = { BackgroundColor3 = "accent" },
+        themeTag = { BackgroundColor3 = "color.accent" },
     }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local thumb = new("Frame", {
         Name = "SliderThumb",
+        Visible = interactive,
         Size = UDim2.fromOffset(13, 13),
         AnchorPoint = Vector2.new(0.5, 0.5),
         BackgroundTransparency = 0,
         ZIndex = 2,
         Parent = rail,
-        themeTag = { BackgroundColor3 = "accent" },
+        themeTag = { BackgroundColor3 = "color.accent" },
     }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 
-    slider.readout = textInput(accessory, {
+    local readout = {
         name = "Readout",
         value = "",
         order = 2,
@@ -63,7 +66,20 @@ return function(owner, body, accessory, config)
         textSize = 14,
         textXAlignment = Enum.TextXAlignment.Center,
         owner = owner,
-    })
+    }
+
+    if interactive then
+        slider.readout = textInput(accessory, readout)
+    else
+        slider.readout = new("TextLabel", {
+            Name = "Readout",
+            Size = UDim2.fromOffset(72, 28),
+            TextSize = 14,
+            TextXAlignment = Enum.TextXAlignment.Right,
+            Parent = accessory,
+            themeTag = { TextColor3 = "color.muted" },
+        })
+    end
 
     local fillTween, thumbTween
     function slider:setValue(value, notify)
@@ -80,8 +96,8 @@ return function(owner, body, accessory, config)
         local changed = self.value ~= value
 
         self.value = value
-        self.readout.Text = string.format("%g", value)
         local fraction = (value - minimum) / (maximum - minimum)
+        self.readout.Text = interactive and string.format("%g", value) or string.format("%g%%", fraction * 100)
         local fillSize = UDim2.fromScale(fraction, 1)
         local thumbPosition = UDim2.fromScale(fraction, 0.5)
 
@@ -91,11 +107,15 @@ return function(owner, body, accessory, config)
         elseif changed then
             if fillTween then
                 fillTween:Cancel()
-                thumbTween:Cancel()
+                if thumbTween then
+                    thumbTween:Cancel()
+                end
             end
 
             fillTween = tween.play(fill, { Size = fillSize }, "resize")
-            thumbTween = tween.play(thumb, { Position = thumbPosition }, "resize")
+            if interactive then
+                thumbTween = tween.play(thumb, { Position = thumbPosition }, "resize")
+            end
         end
 
         if changed and notify ~= false and config.changed then
@@ -103,6 +123,14 @@ return function(owner, body, accessory, config)
         end
 
         return true
+    end
+
+    if not slider:setValue(config.value or minimum, false) then
+        slider:setValue(minimum, false)
+    end
+
+    if not interactive then
+        return slider
     end
 
     addSignal(owner, slider.readout.Focused, function()
@@ -199,10 +227,6 @@ return function(owner, body, accessory, config)
     end)
 
     addSignal(owner, userInputService.WindowFocusReleased, stopDrag)
-
-    if not slider:setValue(config.value or minimum, false) then
-        slider:setValue(minimum, false)
-    end
 
     return slider
 end

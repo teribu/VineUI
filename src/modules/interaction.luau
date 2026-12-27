@@ -44,7 +44,7 @@ function interaction.bindFlash(owner, button)
         Thickness = 1.5,
         Transparency = 1,
         Parent = button,
-        themeTag = { Color = "accent" },
+        themeTag = { Color = "color.accent" },
     })
 
     local motion

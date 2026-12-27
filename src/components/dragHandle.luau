@@ -17,7 +17,7 @@ return function(window, parent, height)
         Name = "Grip",
         Size = UDim2.fromOffset(42, 4),
         BackgroundTransparency = 0.28,
-        themeTag = { BackgroundColor3 = "muted" },
+        themeTag = { BackgroundColor3 = "color.muted" },
     }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local grabber = new("Frame", {
         Name = "GrabberHitbox",

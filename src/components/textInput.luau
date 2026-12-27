@@ -9,7 +9,7 @@ return function(parent, config)
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
         Transparency = 0.72,
         Thickness = 1,
-        themeTag = { Color = "focusRing" },
+        themeTag = { Color = "color.focusRing" },
     })
 
     local field = new("TextBox", {
@@ -18,20 +18,22 @@ return function(parent, config)
         LayoutOrder = config.order or 0,
         Text = config.value or "",
         PlaceholderText = config.placeholder or "",
+        FontFace = config.font,
         TextSize = config.textSize or 19,
         TextXAlignment = config.textXAlignment or Enum.TextXAlignment.Left,
         Size = config.size or UDim2.fromOffset(config.width or 245, 36),
         themeTag = {
-            BackgroundColor3 = "layer",
-            BackgroundTransparency = "inputTransparency",
-            TextColor3 = "text",
-            PlaceholderColor3 = "muted",
+            BackgroundColor3 = "color.layer",
+            BackgroundTransparency = "input.transparency",
+            TextColor3 = "color.text",
+            PlaceholderColor3 = "color.muted",
         },
     }, {
         new("UICorner", { CornerRadius = UDim.new(0, 10) }),
         new("UIPadding", {
             PaddingLeft = UDim.new(0, 8),
             PaddingRight = UDim.new(0, 8),
+            PaddingBottom = UDim.new(0, config.paddingBottom or 0),
         }),
         ring,
     })

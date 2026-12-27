@@ -16,8 +16,8 @@ return function(parent, config)
         AutomaticSize = Enum.AutomaticSize.Y,
         BackgroundTransparency = config.plain and 1 or 0,
         themeTag = {
-            BackgroundColor3 = "layer",
-            BackgroundTransparency = not config.plain and "fieldTransparency" or nil,
+            BackgroundColor3 = "color.layer",
+            BackgroundTransparency = not config.plain and "field.transparency" or nil,
         },
     }, {
         new("UICorner", { CornerRadius = UDim.new(0, 10) }),
@@ -82,7 +82,7 @@ return function(parent, config)
                     name = "Description",
                     text = config.description,
                     textSize = 16,
-                    color = "muted",
+                    color = "color.muted",
                     order = 2,
                 })
             end
@@ -99,7 +99,7 @@ return function(parent, config)
                     FillDirection = Enum.FillDirection.Horizontal,
                     HorizontalAlignment = Enum.HorizontalAlignment.Right,
                     VerticalAlignment = Enum.VerticalAlignment.Center,
-                    Padding = UDim.new(0, 6),
+                    Padding = UDim.new(0, config.accessoryGap or 6),
                     SortOrder = Enum.SortOrder.LayoutOrder,
                 }),
             })

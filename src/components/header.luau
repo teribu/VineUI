@@ -1,5 +1,6 @@
 local creator = require(script.Parent.Parent.modules.creator)
 local interaction = require(script.Parent.Parent.modules.interaction)
+local bindScrollbar = require(script.Parent.Parent.modules.scrollbar)
 local tween = require(script.Parent.Parent.modules.tween)
 
 local new = creator.new
@@ -36,8 +37,10 @@ return function(window, parent, fade)
         ScrollBarThickness = 2,
         Size = UDim2.fromScale(1, 1),
         Parent = header.root,
-        themeTag = { ScrollBarImageColor3 = "stroke" },
+        themeTag = { ScrollBarImageColor3 = "color.stroke" },
     })
+
+    bindScrollbar(header.strip)
 
     local tabList = new("Frame", {
         Name = "TabList",
@@ -61,7 +64,7 @@ return function(window, parent, fade)
         Visible = false,
         ZIndex = 2,
         Parent = header.strip,
-        themeTag = { BackgroundColor3 = "focusRing" },
+        themeTag = { BackgroundColor3 = "color.focusRing" },
     }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local indicator = header.indicator
     local indicatorSlide
@@ -134,18 +137,19 @@ return function(window, parent, fade)
         end
 
         local textTransparency = selected and 0 or (item.hovered and 0.12 or 0.3)
-        local background = not selected and item.hovered and Color3.new(1, 1, 1) or theme.layer
-        local transparency = selected and theme.cardTransparency or (item.hovered and theme.hoverTabTransparency or 1)
+        local background = not selected and item.hovered and Color3.new(1, 1, 1) or theme["color.layer"]
+        local transparency = selected and theme["card.transparency"]
+            or (item.hovered and theme["tab.hoverTransparency"] or 1)
 
         if preset and not fade.active then
             item.colorTween = tween.play(item.button, {
-                TextColor3 = theme.text,
+                TextColor3 = theme["color.text"],
                 TextTransparency = textTransparency,
                 BackgroundColor3 = background,
                 BackgroundTransparency = transparency,
             }, preset)
         else
-            item.button.TextColor3 = theme.text
+            item.button.TextColor3 = theme["color.text"]
             fade:setTransparency(item.button, "TextTransparency", textTransparency)
             item.button.BackgroundColor3 = background
             fade:setTransparency(item.button, "BackgroundTransparency", transparency)
@@ -177,7 +181,7 @@ return function(window, parent, fade)
             Thickness = 1,
             Transparency = 1,
             Parent = button,
-            themeTag = { Color = "accent" },
+            themeTag = { Color = "color.accent" },
         })
 
         local item = { button = button, connections = {} }

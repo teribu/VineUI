@@ -3,7 +3,7 @@ local text = require(script.Parent.Parent.components.text)
 
 return function(parent, config)
     local root = card(parent, config)
-    text(root, { text = config.title or "", textSize = 14, color = "muted", order = 1 })
+    text(root, { text = config.title or "", textSize = 14, color = "color.muted", order = 1 })
     local number = text(root, {
         text = "",
         textSize = config.textSize or 29,
@@ -11,7 +11,7 @@ return function(parent, config)
         weight = Enum.FontWeight.SemiBold,
     })
 
-    local detail = text(root, { text = "", textSize = 13, color = "muted", order = 3 })
+    local detail = text(root, { text = "", textSize = 13, color = "color.muted", order = 3 })
     local metric = { root = root }
 
     function metric:setText(value, caption)

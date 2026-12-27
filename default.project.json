@@ -4,8 +4,7 @@
     "$className": "DataModel",
     "Lighting": { "$properties": { "Technology": "Voxel" } },
     "ReplicatedStorage": {
-      "VineUI": { "$path": "src" },
-      "VineUISaveManager": { "$path": "addons/saveManager.luau" }
+      "VineUI": { "$path": "src" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {

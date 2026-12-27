@@ -14,14 +14,14 @@ return function(parent, config)
         Parent = parent,
         Size = UDim2.fromOffset(width, height),
         BackgroundTransparency = 0,
-        themeTag = { BackgroundColor3 = "switchOff" },
+        themeTag = { BackgroundColor3 = "switch.off" },
     }, { radius })
     local fill = new("Frame", {
         Name = "OnTrack",
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
         Parent = switch.root,
-        themeTag = { BackgroundColor3 = "accent" },
+        themeTag = { BackgroundColor3 = "color.accent" },
     }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local thumb = new("Frame", {
         Name = "SwitchThumb",
@@ -30,7 +30,7 @@ return function(parent, config)
         BackgroundTransparency = 0,
         ZIndex = 2,
         Parent = switch.root,
-        themeTag = { BackgroundColor3 = "switchThumb" },
+        themeTag = { BackgroundColor3 = "switch.thumb" },
     }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 
     local fillTween, thumbTween, hoverTween

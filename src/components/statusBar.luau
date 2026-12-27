@@ -69,7 +69,7 @@ return function(window, parent, height)
             TextSize = 14,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Parent = row,
-            themeTag = { TextColor3 = color or "muted" },
+            themeTag = { TextColor3 = color or "color.muted" },
         })
     end
 
@@ -81,7 +81,7 @@ return function(window, parent, height)
         Parent = row,
         BackgroundColor3 = states.idle,
     }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-    statusBar.message = field("Status", 0, 2, "text")
+    statusBar.message = field("Status", 0, 2, "color.text")
     new("UIFlexItem", { FlexMode = Enum.UIFlexMode.Grow, Parent = statusBar.message })
     statusBar.mode = field("WindowMode", 88, 3)
     statusBar.dimensions = field("Dimensions", 90, 4)
@@ -110,7 +110,7 @@ return function(window, parent, height)
         Parent = statusBar.theme,
     })
 
-    circle(6, UDim2.fromScale(0.5, 0.5), "glyph", statusBar.sun)
+    circle(6, UDim2.fromScale(0.5, 0.5), "color.glyph", statusBar.sun)
     for ray = 0, 7 do
         local angle = ray * math.pi / 4
         new("Frame", {
@@ -120,7 +120,7 @@ return function(window, parent, height)
             Rotation = ray * 45,
             BackgroundTransparency = 0,
             Parent = statusBar.sun,
-            themeTag = { BackgroundColor3 = "glyph" },
+            themeTag = { BackgroundColor3 = "color.glyph" },
         }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     end
 
@@ -146,7 +146,7 @@ return function(window, parent, height)
                 Size = UDim2.fromScale((right - left) / 16, 0.5 / 16),
                 BackgroundTransparency = 0,
                 Parent = statusBar.moon,
-                themeTag = { BackgroundColor3 = "glyph" },
+                themeTag = { BackgroundColor3 = "color.glyph" },
             })
         end
     end

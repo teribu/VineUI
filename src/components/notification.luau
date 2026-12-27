@@ -1,19 +1,24 @@
 local userInputService = game:GetService("UserInputService")
+local textService = game:GetService("TextService")
 
 local creator = require(script.Parent.Parent.modules.creator)
 local tween = require(script.Parent.Parent.modules.tween)
 local text = require(script.Parent.text)
+local createBackgroundBlur = require(script.Parent.Parent.modules.backgroundBlur)
 local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
 
 local new = creator.new
 local addSignal = creator.addSignal
 local maximum = 5
 local defaultWidth = 330
-local collapsedHeight = 72
+local collapsedHeight = 48
 local cornerRadius = UDim.new(0, 11)
 local expandedGap = 12
 local stackStep = 8
 local stackInset = 11
+local padding = 12
+local textGap = 2
+local closeSpace = 34
 
 return function(window, parent, settings)
     settings = settings or {}
@@ -129,26 +134,68 @@ return function(window, parent, settings)
         end)
     end
 
-    local function measure(entry)
-        local height = math.max(minHeight, math.round(entry.copy.AbsoluteSize.Y / stack.scale.Scale))
-        if height ~= entry.contentHeight then
-            entry.contentHeight = height
-            queueLayout()
+    local function textHeight(label, width)
+        local params = new("GetTextBoundsParams", {
+            Font = label.FontFace,
+            Size = label.TextSize,
+            Text = label.Text,
+            Width = width,
+        })
+
+        local ok, bounds = pcall(textService.GetTextBoundsAsync, textService, params)
+        params:Destroy()
+
+        if ok then
+            return math.ceil(bounds.Y) + 1
         end
+
+        return math.max(label.TextSize, math.ceil(label.TextBounds.Y / stack.scale.Scale))
+    end
+
+    local function measure(entry)
+        entry.measurement = (entry.measurement or 0) + 1
+        local measurement = entry.measurement
+        local width = math.max(1, stack.width - padding - closeSpace)
+
+        task.spawn(function()
+            local titleHeight = textHeight(entry.title, width)
+            local messageHeight = entry.message and textHeight(entry.message, width) or 0
+
+            if entry.closed or measurement ~= entry.measurement then
+                return
+            end
+
+            local height = titleHeight + 2 * padding
+            entry.title.Size = UDim2.new(1, 0, 0, titleHeight)
+
+            if entry.message then
+                entry.message.Size = UDim2.new(1, 0, 0, messageHeight)
+                height += textGap + messageHeight
+            end
+
+            entry.contentHeight = math.max(minHeight, height)
+            entry.copy.Size = UDim2.fromOffset(width, entry.contentHeight)
+            queueLayout()
+        end)
     end
 
     function stack:resize(scale)
+        local viewport = window.gui.AbsoluteSize
+        if viewport.X <= 0 or viewport.Y <= 0 then
+            return
+        end
+
         self.scale.Scale = scale
-        local width = math.clamp((window.gui.AbsoluteSize.X - 36) / scale, 1, maxWidth)
+        local width = math.clamp((viewport.X - 60) / scale, 1, maxWidth)
 
         if width ~= self.width then
             self.width = width
             for _, entry in self.entries do
-                entry.copy.Size = UDim2.fromOffset(math.max(1, width - 46), 0)
+                measure(entry)
             end
-
-            queueLayout()
         end
+
+        self:layout()
     end
 
     local function finish(entry)
@@ -175,23 +222,14 @@ return function(window, parent, settings)
     end
 
     local function present(entry, visible, onComplete)
-        if entry.appearance then
-            entry.appearance:Cancel()
-        end
-
         entry.fade:capture()
-        local motion = tween.play(entry.fade.amount, { Value = visible and 0 or 1 }, visible and "show" or "hide")
-        entry.appearance = motion
-        motion.Completed:Once(function(state)
-            if state == Enum.PlaybackState.Completed and entry.appearance == motion then
-                entry.appearance = nil
-                if visible then
-                    entry.fade:reset()
-                end
+        entry.fade:play(visible, entry.blur, function()
+            if visible then
+                entry.fade:reset()
+            end
 
-                if onComplete then
-                    onComplete()
-                end
+            if onComplete then
+                onComplete()
             end
         end)
     end
@@ -245,13 +283,14 @@ return function(window, parent, settings)
         config = config or {}
         order += 1
         local entry = { connections = {}, contentHeight = minHeight }
-        entry.border = new("UIStroke", { Transparency = 0.42, themeTag = { Color = "focusRing" } })
+        entry.blur = createBackgroundBlur(window, "Heavy", "notification.transparency")
+        entry.border = new("UIStroke", { Transparency = 0.42, themeTag = { Color = "color.focusRing" } })
         entry.shadow = new("UIShadow", {
             BlurRadius = UDim.new(0, 16),
             Offset = UDim2.fromOffset(0, 6),
             ZIndex = -1,
             Transparency = 0.8,
-            themeTag = { Color = "shadow" },
+            themeTag = { Color = "color.shadow" },
         })
 
         entry.slot = new("Frame", {
@@ -270,8 +309,11 @@ return function(window, parent, settings)
             Interactable = self.windowVisible,
             ClipsDescendants = true,
             Parent = entry.slot,
-            themeTag = { BackgroundColor3 = "notificationSurface" },
+            themeTag = {
+                BackgroundColor3 = "surface.notification",
+            },
         }, {
+            entry.blur.instance,
             entry.border,
             entry.shadow,
             new("UICorner", { CornerRadius = cornerRadius }),
@@ -279,7 +321,7 @@ return function(window, parent, settings)
 
         if window.notificationImage and window.notificationImage ~= "" then
             new("ImageLabel", {
-                Name = "BackgroundBlur",
+                Name = "NotificationImage",
                 Size = UDim2.fromScale(1, 1),
                 ZIndex = 0,
                 Image = window.notificationImage,
@@ -289,20 +331,18 @@ return function(window, parent, settings)
             }, { new("UICorner", { CornerRadius = cornerRadius }) })
         end
 
-        entry.layout = new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) })
-        entry.copy = new("Frame", {
-            Size = UDim2.fromOffset(math.max(1, self.width - 46), 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            Parent = entry.root,
-        }, {
-            entry.layout,
-            new("UIPadding", {
-                PaddingLeft = UDim.new(0, 12),
-                PaddingRight = UDim.new(0, 12),
-                PaddingTop = UDim.new(0, 12),
-                PaddingBottom = UDim.new(0, 12),
-            }),
+        entry.layout = new("UIListLayout", {
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            Padding = UDim.new(0, textGap),
         })
+
+        entry.copy = new("Frame", {
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, padding, 0.5, 0),
+            Size = UDim2.fromOffset(math.max(1, self.width - padding - closeSpace), minHeight),
+            Parent = entry.root,
+        }, { entry.layout })
 
         entry.title = text(entry.copy, {
             text = tostring(config.title or "notification"),
@@ -315,7 +355,7 @@ return function(window, parent, settings)
             entry.message = text(entry.copy, {
                 text = tostring(config.text),
                 textSize = 18,
-                color = "muted",
+                color = "color.muted",
                 order = 2,
             })
         end
@@ -328,7 +368,7 @@ return function(window, parent, settings)
             Position = UDim2.new(1, -6, 0, 5),
             Size = UDim2.fromOffset(26, 26),
             Parent = entry.root,
-            themeTag = { TextColor3 = "muted" },
+            themeTag = { TextColor3 = "color.muted" },
         })
 
         function entry:close()
@@ -339,11 +379,21 @@ return function(window, parent, settings)
             entry:close()
         end)
 
-        addSignal(entry, entry.copy:GetPropertyChangedSignal("AbsoluteSize"), function()
-            if not entry.closed then
-                measure(entry)
-            end
-        end)
+        local function watchText(label)
+            label.AutomaticSize = Enum.AutomaticSize.None
+            addSignal(entry, label:GetPropertyChangedSignal("Text"), function()
+                if not entry.closed then
+                    measure(entry)
+                end
+            end)
+        end
+
+        watchText(entry.title)
+        if entry.message then
+            watchText(entry.message)
+        end
+
+        measure(entry)
 
         entry.fade = createVisibilityFade(entry, entry.root, function(amount)
             entry.root.Position = UDim2.new(1, 0, 1, 18 * amount)
@@ -361,6 +411,7 @@ return function(window, parent, settings)
             entry.fade:setTransparency(entry.closeButton, "TextTransparency", transparency)
         end)
 
+        entry.blur:update()
         creator.setTheme(entry.root, window:getTheme())
         table.insert(self.entries, entry)
 
@@ -404,9 +455,7 @@ return function(window, parent, settings)
                 entry.motion:Cancel()
             end
 
-            if entry.appearance then
-                entry.appearance:Cancel()
-            end
+            entry.fade:cancel()
 
             if entry.detailMotion then
                 entry.detailMotion:Cancel()

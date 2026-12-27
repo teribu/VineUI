@@ -12,7 +12,7 @@ return function(window, parent, config)
     end
 
     if config.description then
-        text(root, { text = config.description, textSize = 13, color = "muted", order = 2 })
+        text(root, { text = config.description, textSize = 13, color = "color.muted", order = 2 })
     end
 
     local plotHeight = config.height or 136
@@ -36,7 +36,7 @@ return function(window, parent, config)
             Position = UDim2.fromScale(0, index / 3),
             BackgroundTransparency = 0.3,
             Parent = baseline,
-            themeTag = { BackgroundColor3 = "stroke" },
+            themeTag = { BackgroundColor3 = "color.stroke" },
         })
     end
 
@@ -78,7 +78,7 @@ return function(window, parent, config)
                 Visible = point.value > 0,
                 BackgroundTransparency = point.highlight and 0.08 or 0.58,
                 Parent = mark,
-                themeTag = { BackgroundColor3 = "accent" },
+                themeTag = { BackgroundColor3 = "color.accent" },
             }, {
                 new("UICorner", { CornerRadius = UDim.new(0, 4) }),
                 new("UISizeConstraint", { MaxSize = Vector2.new(48, 1000) }),
@@ -93,7 +93,7 @@ return function(window, parent, config)
                 Position = UDim2.new(0, 0, 1, -17),
                 Size = UDim2.new(1, 0, 0, 17),
                 Parent = mark,
-                themeTag = { TextColor3 = "muted" },
+                themeTag = { TextColor3 = "color.muted" },
             })
 
             table.insert(marks, mark)

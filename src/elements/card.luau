@@ -10,7 +10,7 @@ return function(parent, config)
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
         Thickness = 1,
         Transparency = 1,
-        themeTag = { Color = "focusRing" },
+        themeTag = { Color = "color.focusRing" },
     })
 
     local card = new("Frame", {
@@ -21,8 +21,8 @@ return function(parent, config)
         AutomaticSize = Enum.AutomaticSize.Y,
         BackgroundTransparency = 0,
         themeTag = {
-            BackgroundColor3 = config.tone or "layer",
-            BackgroundTransparency = not config.plain and "cardTransparency" or nil,
+            BackgroundColor3 = config.tone or "color.layer",
+            BackgroundTransparency = not config.plain and "card.transparency" or nil,
         },
     }, {
         new("UICorner", { CornerRadius = UDim.new(0, 12) }),
@@ -32,7 +32,7 @@ return function(parent, config)
             Offset = UDim2.fromOffset(0, 3),
             ZIndex = -1,
             Transparency = 0.8,
-            themeTag = { Color = "shadow", Transparency = "cardShadowTransparency" },
+            themeTag = { Color = "color.shadow", Transparency = "card.shadowTransparency" },
         }),
         new("UIPadding", {
             PaddingTop = UDim.new(0, padding),

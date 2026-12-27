@@ -7,10 +7,17 @@ local addSignal = creator.addSignal
 local inputTypes = Enum.UserInputType
 
 local styles = {
-    theme = { background = "accent", text = "text", idle = 1, hover = 0.92, themedHover = true },
-    primary = { background = "accent", text = "onAccent", idle = 0, hover = 0.13 },
-    outline = { background = "accent", themedHover = true, text = "text", idle = 1, hover = 0.8, stroke = true },
-    link = { background = "accent", themedHover = true, text = "text", idle = 1, hover = 0.8 },
+    theme = { background = "color.accent", text = "color.text", idle = 1, hover = 0.92, themedHover = true },
+    primary = { background = "color.accent", text = "color.onAccent", idle = 0, hover = 0.13 },
+    outline = {
+        background = "color.accent",
+        themedHover = true,
+        text = "color.text",
+        idle = 1,
+        hover = 0.8,
+        stroke = true,
+    },
+    link = { background = "color.accent", themedHover = true, text = "color.text", idle = 1, hover = 0.8 },
 }
 
 return function(owner, parent, config)
@@ -29,8 +36,20 @@ return function(owner, parent, config)
             TextColor3 = style.text,
         },
     }, {
-        new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+        new("UICorner", { CornerRadius = config.cornerRadius or UDim.new(1, 0) }),
     })
+
+    if config.image then
+        new("ImageLabel", {
+            Name = "Icon",
+            Image = config.image,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(20, 20),
+            Parent = button,
+            themeTag = { ImageColor3 = style.text },
+        })
+    end
 
     local stroke
     if style.stroke then
@@ -39,7 +58,7 @@ return function(owner, parent, config)
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
             Thickness = 1,
             Transparency = 0.32,
-            themeTag = { Color = "focusRing" },
+            themeTag = { Color = "color.focusRing" },
         })
     end
 
@@ -66,8 +85,8 @@ return function(owner, parent, config)
 
         local preset = pressedInput and "press" or "hover"
         local theme = style.themedHover and owner.getTheme and owner:getTheme()
-        local hover = theme and theme.buttonHoverTransparency or style.hover
-        local press = theme and theme.buttonPressTransparency or style.hover
+        local hover = theme and theme["button.hoverTransparency"] or style.hover
+        local press = theme and theme["button.pressTransparency"] or style.hover
         local transparency = pressedInput and press or (highlighted and hover or style.idle)
 
         buttonTween = tween.play(button, { BackgroundTransparency = transparency }, preset)

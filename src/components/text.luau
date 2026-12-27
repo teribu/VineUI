@@ -13,6 +13,6 @@ return function(parent, config)
         LineHeight = config.lineHeight or 1,
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
-        themeTag = { TextColor3 = config.color or "text" },
+        themeTag = { TextColor3 = config.color or "color.text" },
     })
 end

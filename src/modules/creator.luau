@@ -3,6 +3,38 @@ local tween = require(script.Parent.tween)
 
 local creator = { activeFades = setmetatable({}, { __mode = "kv" }) }
 local themePrefix = "VineUITheme_"
+local maxAliasDepth = 16
+
+-- Themes are flat tables keyed "group.name" ("surface.splash", "color.accent"), like
+-- Zed themes and VS Code colorCustomizations. A string value that is the key of another
+-- entry in the same theme is replaced by that entry's value, so entries can alias each
+-- other ("search.highlight" = "color.accent"). Any other string is kept as is.
+function creator.get(theme, key)
+    local value = theme[key]
+    for _ = 1, maxAliasDepth do
+        if type(value) ~= "string" then
+            break
+        end
+
+        local target = theme[value]
+        if target == nil then
+            break
+        end
+
+        value = target
+    end
+
+    return value
+end
+
+function creator.resolveTheme(theme)
+    local resolved = {}
+    for key in theme do
+        resolved[key] = creator.get(theme, key)
+    end
+
+    return resolved
+end
 
 function creator.new(className, properties, children)
     local object = Instance.new(className)
@@ -40,7 +72,7 @@ function creator.setTheme(root, theme, animated)
         local colors
         for key, token in object:GetAttributes() do
             if key:sub(1, #themePrefix) == themePrefix then
-                local value = theme[token]
+                local value = creator.get(theme, token)
                 if value ~= nil then
                     local property = key:sub(#themePrefix + 1)
                     if animated and typeof(value) == "Color3" then

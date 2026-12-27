@@ -12,7 +12,7 @@ return function(window)
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
         Thickness = 1,
         Transparency = 0.5,
-        themeTag = { Color = "snapPreview" },
+        themeTag = { Color = "snap.preview" },
     })
 
     preview.root = new("Frame", {
@@ -22,7 +22,7 @@ return function(window)
         Active = false,
         ZIndex = window.card.ZIndex + 1,
         Parent = window.gui,
-        themeTag = { BackgroundColor3 = "snapPreview" },
+        themeTag = { BackgroundColor3 = "snap.preview" },
     }, {
         corner,
         outline,

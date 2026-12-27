@@ -14,6 +14,7 @@ local createStatusBar = require(script.Parent.statusBar)
 local createNotifications = require(script.Parent.notification)
 local createSearch = require(script.Parent.search)
 local createSplash = require(script.Parent.splash)
+local createBackgroundBlur = require(script.Parent.Parent.modules.backgroundBlur)
 local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
 
 local new = creator.new
@@ -25,10 +26,20 @@ local defaultCoverage = 0.6
 local desktopSize = Vector2.new(860, 480 + dragHandleHeight + statusBarHeight)
 
 return function(parent, config, library)
-    local loadSteps = config.loadSteps
-    if loadSteps ~= nil then
-        assert(type(loadSteps) == "table", "loadSteps must be an array of { label, callback } steps")
-        for _, step in ipairs(loadSteps) do
+    local splashScreen = config.splashScreen
+    if splashScreen == nil and config.loadSteps ~= nil then
+        splashScreen = { loadSteps = config.loadSteps }
+    end
+
+    if splashScreen ~= nil then
+        assert(type(splashScreen) == "table", "splashScreen must be a table")
+        assert(splashScreen.title == nil or type(splashScreen.title) == "string", "splashScreen.title must be a string")
+        assert(
+            type(splashScreen.loadSteps) == "table",
+            "splashScreen.loadSteps must be an array of { label, callback } steps"
+        )
+
+        for _, step in ipairs(splashScreen.loadSteps) do
             assert(
                 type(step) == "table" and type(step[1]) == "string" and (step[2] == nil or type(step[2]) == "function"),
                 "Invalid VineUI load step"
@@ -44,12 +55,12 @@ return function(parent, config, library)
         tabs = {},
         tabOrder = {},
         themeName = themes.default,
+        blurEnabled = config.blur ~= false,
+        blurEffects = {},
         dragOffset = Vector2.zero,
         requestedSize = config.size,
-        splashImage = if config.splashImage == nil then "rbxassetid://77365083344324" else config.splashImage,
-        notificationImage = if config.notificationImage == nil
-            then "rbxassetid://125154930226274"
-            else config.notificationImage,
+        splashImage = config.splashImage,
+        notificationImage = config.notificationImage,
         IsSnapped = false,
         destroyed = false,
         visible = false,
@@ -63,6 +74,7 @@ return function(parent, config, library)
     })
 
     window.themeChanged = new("BindableEvent", { Name = "ThemeChanged", Parent = window.gui })
+    window.preferencesChanged = new("BindableEvent", { Name = "PreferencesChanged", Parent = window.gui })
     window.scale = new("UIScale")
     local motionScale = new("UIScale", { Scale = 0.965 })
     window.corner = new("UICorner", { CornerRadius = UDim.new(0, 23) })
@@ -75,6 +87,7 @@ return function(parent, config, library)
         Parent = window.gui,
     })
 
+    local blur = createBackgroundBlur(window, "Heavy", "surface.transparency")
     window.surface = new("Frame", {
         Name = "CardSurface",
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -82,18 +95,26 @@ return function(parent, config, library)
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 0,
         Parent = window.card,
-        themeTag = { BackgroundColor3 = "surface", BackgroundTransparency = "surfaceTransparency" },
+        themeTag = {
+            BackgroundColor3 = "surface.window",
+        },
     }, {
         motionScale,
+        blur.instance,
         window.corner,
-        new("UIStroke", { Thickness = 1, Transparency = 0.38, themeTag = { Color = "stroke" } }),
+        new("UIStroke", { Thickness = 1, Transparency = 0.38, themeTag = { Color = "color.stroke" } }),
+        new("UIShadow", {
+            BlurRadius = UDim.new(0, 20),
+            Inset = true,
+            themeTag = { Enabled = "surface.insetEnabled", Transparency = "surface.insetTransparency" },
+        }),
         new("UIShadow", {
             BlurRadius = UDim.new(0, 32),
             Offset = UDim2.fromOffset(0, 14),
             Spread = UDim2.fromOffset(8, 6),
             ZIndex = -1,
             Transparency = 0.8,
-            themeTag = { Color = "shadow" },
+            themeTag = { Color = "color.shadow" },
         }),
     })
 
@@ -101,8 +122,8 @@ return function(parent, config, library)
     local fade = createVisibilityFade(window, window.surface, function(amount)
         motionScale.Scale = 1 - amount * 0.035
     end, window.search.root)
-    local visibilityAnimation
-    local splash
+    local startupGui
+    local destroyCallbacks = {}
     local hintGui, hintStack, restoreHint
 
     window.snapPreview = createSnapPreview(window)
@@ -236,6 +257,7 @@ return function(parent, config, library)
         self.dragOffset = position + size / 2 - self.gui.AbsoluteSize / 2
         self.statusBar:setMode(nil)
         setBounds(UDim2.fromOffset(position.X, position.Y), UDim2.fromOffset(size.X, size.Y), true)
+        self.preferencesChanged:Fire()
     end
 
     function window:setSize(size)
@@ -251,12 +273,15 @@ return function(parent, config, library)
         self.requestedSize = size
         self.statusBar:setMode(nil)
         self:updateLayout(true)
+        self.preferencesChanged:Fire()
         return true
     end
 
     function window:setResizable(enabled)
         if not self.destroyed then
-            self.resizeController:setEnabled(enabled)
+            self.resizable = enabled == true
+            self.resizeController:setEnabled(self.resizable)
+            self.preferencesChanged:Fire()
         end
     end
 
@@ -340,6 +365,7 @@ return function(parent, config, library)
         self.snapEdge = edge
         self.statusBar:setMode(edge)
         setBounds(region.position, region.size, true)
+        self.preferencesChanged:Fire()
         return true
     end
 
@@ -368,6 +394,7 @@ return function(parent, config, library)
 
         self.statusBar:setMode(self.snapEdge)
         setBounds(previous.position, previous.size, true)
+        self.preferencesChanged:Fire()
         return true
     end
 
@@ -395,10 +422,15 @@ return function(parent, config, library)
         self.dragOffset = measure(floating.position, viewport) + size / 2 - viewport / 2
         self.statusBar:setMode(nil)
         setBounds(floating.position, floating.size, true)
+        self.preferencesChanged:Fire()
     end
 
     function window:getTheme()
-        return themes[self.themeName]
+        if not self.activeTheme then
+            self.activeTheme = creator.resolveTheme(themes[self.themeName])
+        end
+
+        return self.activeTheme
     end
 
     function window:onThemeChanged(callback)
@@ -407,15 +439,83 @@ return function(parent, config, library)
         end)
     end
 
-    function window:setTheme(name)
-        if self.destroyed or (name ~= "dark" and name ~= "light") then
+    function window:onDestroy(callback)
+        assert(type(callback) == "function", "Expected a destroy callback")
+        destroyCallbacks[callback] = true
+        return function()
+            destroyCallbacks[callback] = nil
+        end
+    end
+
+    local function updateBlur()
+        for effect in window.blurEffects do
+            effect:update()
+        end
+    end
+
+    function window:setBlur(enabled)
+        if self.destroyed or type(enabled) ~= "boolean" then
             return false
         end
 
-        local changed = self.themeName ~= name
-        self.themeName = name
+        if self.blurEnabled ~= enabled then
+            self.blurEnabled = enabled
+            updateBlur()
+            self.preferencesChanged:Fire()
+        end
+
+        return true
+    end
+
+    function window:setTheme(value)
+        if self.destroyed then
+            return false
+        end
+
+        local changed = false
+        if type(value) == "table" then
+            local current = self:getTheme()
+            local merged = table.clone(current)
+
+            for key, override in value do
+                local original = current[key]
+                if type(override) == "string" then
+                    override = creator.get(merged, override)
+                end
+
+                if original == nil or typeof(override) ~= typeof(original) or override == original then
+                    continue
+                end
+
+                if type(override) == "number" and not (override >= 0 and override <= 1) then
+                    continue
+                end
+
+                merged[key] = override
+                changed = true
+            end
+
+            if changed then
+                self.activeTheme = merged
+                self.customTheme = merged
+            end
+        elseif value == "dark" or value == "light" then
+            changed = self.themeName ~= value or self.customTheme ~= nil
+            self.themeName = value
+            self.customTheme = nil
+            self.activeTheme = creator.resolveTheme(themes[value])
+        else
+            return false
+        end
+
         local theme = self:getTheme()
+        updateBlur()
         creator.setTheme(self.gui, theme, changed and self.themeApplied)
+        self.search:applyTheme(theme)
+
+        if startupGui then
+            creator.setTheme(startupGui, theme, changed)
+        end
 
         if hintGui then
             creator.setTheme(hintGui, theme, changed and self.themeApplied)
@@ -423,10 +523,11 @@ return function(parent, config, library)
 
         self.themeApplied = true
         self.header:update(theme, self.selectedTab)
-        self.statusBar:setTheme(name)
+        self.statusBar:setTheme(self.themeName)
 
         if changed then
-            self.themeChanged:Fire(name)
+            self.themeChanged:Fire(self.themeName, theme)
+            self.preferencesChanged:Fire()
         end
 
         return true
@@ -507,7 +608,7 @@ return function(parent, config, library)
             local flash = new("UIStroke", {
                 Name = "SearchHighlight",
                 ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                Color = self:getTheme().accent,
+                Color = self:getTheme()["color.accent"],
                 Thickness = 2,
                 Parent = option.root,
             })
@@ -593,6 +694,10 @@ return function(parent, config, library)
         local animate = self.visible and self.gui.Enabled and not fade.active
         local previous = self.tabs[self.selectedTab]
 
+        if self.keyCapture then
+            self.keyCapture:cancelCapture()
+        end
+
         if previous then
             previous:setPageVisible(false, animate)
         end
@@ -600,6 +705,7 @@ return function(parent, config, library)
         self.selectedTab = id
         tab:setPageVisible(true, animate)
         self.header:update(self:getTheme(), id)
+        self.preferencesChanged:Fire()
         return true
     end
 
@@ -607,6 +713,10 @@ return function(parent, config, library)
         local tab = self.tabs[id]
         if self.destroyed or not tab then
             return false
+        end
+
+        if self.keyCapture and self.keyCapture.tab == tab then
+            self.keyCapture:cancelCapture()
         end
 
         tab:cancelPageTransition()
@@ -693,11 +803,12 @@ return function(parent, config, library)
         end
 
         self.visible = visible
-        if visibilityAnimation then
-            visibilityAnimation:Cancel()
-        end
 
         if not visible then
+            if self.keyCapture then
+                self.keyCapture:cancelCapture()
+            end
+
             self.search:setOpen(false)
             self.resizeController:stop()
             self.cancelDrag()
@@ -723,22 +834,17 @@ return function(parent, config, library)
             self.gui.Enabled = true
         end
 
-        local motion = tween.play(fade.amount, { Value = visible and 0 or 1 }, visible and "show" or "hide")
-        visibilityAnimation = motion
-        motion.Completed:Once(function(state)
-            if state == Enum.PlaybackState.Completed and visibilityAnimation == motion then
-                visibilityAnimation = nil
-                if not self.visible then
-                    self.gui.Enabled = false
-                end
-
-                fade:reset()
+        local motion = fade:play(visible, blur, function()
+            if not self.visible then
+                self.gui.Enabled = false
             end
+
+            fade:reset()
         end)
 
         if visible then
             task.defer(function()
-                if not self.destroyed and visibilityAnimation == motion then
+                if not self.destroyed and fade.animation == motion then
                     fade:capture()
                 end
             end)
@@ -751,19 +857,23 @@ return function(parent, config, library)
         end
 
         window.destroyed = true
-        if splash then
-            splash:Destroy()
-            splash = nil
+        for callback in table.clone(destroyCallbacks) do
+            library:safeCallback("window.onDestroy", callback)
+        end
+
+        table.clear(destroyCallbacks)
+        if startupGui then
+            startupGui:Destroy()
+            startupGui = nil
         end
 
         if window.snapAnimation then
             window.snapAnimation:Cancel()
         end
 
-        if visibilityAnimation then
-            visibilityAnimation:Cancel()
-        end
+        fade:cancel()
 
+        table.clear(window.blurEffects)
         creator.disconnect(window)
         window.header:disconnect()
         window.notifications:destroy()
@@ -834,6 +944,17 @@ return function(parent, config, library)
 
     addSignal(window, userInputService.InputBegan, function(input, processed)
         local key = input.KeyCode
+        if window.keyCapture and input.UserInputType == Enum.UserInputType.Keyboard then
+            pendingMinimize = false
+            if key == keyCodes.Escape then
+                window.keyCapture:cancelCapture()
+            elseif key ~= keyCodes.None then
+                window.keyCapture:setValue(key == keyCodes.Backspace and keyCodes.None or key)
+            end
+
+            return
+        end
+
         if
             window.searchKey
             and key == window.searchKey
@@ -858,6 +979,27 @@ return function(parent, config, library)
             else
                 window:setVisibility(not window.visible or not window.gui.Enabled)
             end
+
+            return
+        end
+
+        if
+            processed
+            or key == keyCodes.None
+            or not window.visible
+            or not window.gui.Enabled
+            or window.search.opened
+            or userInputService:GetFocusedTextBox()
+        then
+            return
+        end
+
+        for _, tab in window.tabs do
+            for _, bind in tab.keybinds do
+                if bind.value == key and bind.onPress then
+                    bind.onPress(key)
+                end
+            end
         end
     end)
 
@@ -870,9 +1012,16 @@ return function(parent, config, library)
 
     addSignal(window, userInputService.WindowFocusReleased, function()
         pendingMinimize = false
+        if window.keyCapture then
+            window.keyCapture:cancelCapture()
+        end
     end)
 
     addSignal(window, window.gui:GetPropertyChangedSignal("Enabled"), function()
+        if not window.gui.Enabled and window.keyCapture then
+            window.keyCapture:cancelCapture()
+        end
+
         if not window.gui.Enabled and window.search.opened then
             window.search:setOpen(false)
         end
@@ -892,10 +1041,10 @@ return function(parent, config, library)
     window.gui.Parent = parent
     window:updateLayout()
 
-    if loadSteps and #loadSteps > 0 then
+    if splashScreen and #splashScreen.loadSteps > 0 then
         window.loading = true
-        splash = createSplash(window, parent, loadSteps, function(success)
-            splash = nil
+        startupGui = createSplash(window, parent, splashScreen, function(success)
+            startupGui = nil
             window.loading = false
             window.loadFailed = not success
 

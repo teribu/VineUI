@@ -35,8 +35,8 @@ return function(window, parent, config)
             BackgroundTransparency = heading and 1 or 0,
             Parent = body,
             themeTag = {
-                BackgroundColor3 = "layer",
-                BackgroundTransparency = not heading and "fieldTransparency" or nil,
+                BackgroundColor3 = "color.layer",
+                BackgroundTransparency = not heading and "field.transparency" or nil,
             },
         }, { new("UICorner", { CornerRadius = UDim.new(0, 6) }) })
         local x = 0
@@ -51,7 +51,7 @@ return function(window, parent, config)
                 Position = UDim2.new(x, 7, 0, 0),
                 Size = UDim2.new(fraction, -14, 1, 0),
                 Parent = row,
-                themeTag = { TextColor3 = heading and "muted" or "text" },
+                themeTag = { TextColor3 = heading and "color.muted" or "color.text" },
             })
 
             x += fraction

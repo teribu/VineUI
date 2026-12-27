@@ -1,5 +1,6 @@
 local creator = require(script.Parent.Parent.modules.creator)
 local elements = require(script.Parent.Parent.elements)
+local bindScrollbar = require(script.Parent.Parent.modules.scrollbar)
 local tween = require(script.Parent.Parent.modules.tween)
 local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
 
@@ -15,7 +16,7 @@ local function controls(window, owner, parent, logicalParent)
         values.owner = owner
         local context = tostring(values.flag or values.title or values.name or values.text or "control")
 
-        for _, name in { "onClick", "onChange" } do
+        for _, name in { "onClick", "onChange", "onPress" } do
             local callback = values[name]
             if type(callback) == "function" then
                 values[name] = function(...)
@@ -47,6 +48,7 @@ local function controls(window, owner, parent, logicalParent)
         end
 
         element.flag = flag
+        element.save = config.save ~= false
         element.name = tostring(config.title or config.name or config.text or flag or element.root.Name)
         element.parent = self
         element.tab = owner.tab
@@ -99,6 +101,18 @@ local function controls(window, owner, parent, logicalParent)
         local label = elements.label(parent, config)
         style(label.root)
         return label.label
+    end
+
+    function container:addDivider(config)
+        local divider = elements.divider(parent, orderedConfig(self, config))
+        style(divider)
+        return divider
+    end
+
+    function container:addParagraph(config)
+        local paragraph = elements.paragraph(parent, orderedConfig(self, config))
+        style(paragraph.root)
+        return paragraph
     end
 
     function container:addButton(config, legacyConfig)
@@ -155,11 +169,31 @@ local function controls(window, owner, parent, logicalParent)
 
     function container:addSlider(flag, config)
         config, flag = options(self, flag, config)
+        if config.input == false and config.save == nil then
+            config.save = false
+        end
+
         config.changed = config.onChange
         local slider = elements.slider(owner, parent, config)
         style(slider.root)
         register(self, flag, config, slider)
         return slider
+    end
+
+    function container:addKeybind(flag, config)
+        config, flag = options(self, flag, config)
+        local keybind = elements.keybind(window, owner, parent, config)
+        style(keybind.root)
+        register(self, flag, config, keybind)
+        return keybind
+    end
+
+    function container:addColorPicker(flag, config)
+        config, flag = options(self, flag, config)
+        local picker = elements.colorPicker(owner, parent, config)
+        style(picker.root)
+        register(self, flag, config, picker)
+        return picker
     end
 
     function container:addDropdown(flag, config)
@@ -202,7 +236,7 @@ return function(window, parent, id, title)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ClipsDescendants = false,
         Parent = parent,
-        themeTag = { ScrollBarImageColor3 = "muted" },
+        themeTag = { ScrollBarImageColor3 = "color.muted" },
     }, {
         new("UIPadding", {
             PaddingLeft = UDim.new(0, 24),
@@ -212,9 +246,11 @@ return function(window, parent, id, title)
         new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 10) }),
     })
 
+    bindScrollbar(root)
     local tab = controls(window, owner, root)
     owner.tab = tab
     tab.flags = owner.flags
+    tab.keybinds = {}
     tab.id = id
     tab.title = title
     tab.connections = owner.connections

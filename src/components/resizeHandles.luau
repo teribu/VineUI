@@ -29,27 +29,32 @@ return function(window, parent)
     local hovered
     local highlighted
 
-    local function highlight()
-        local target = active and active.handle or hovered
-        if highlighted == target then
-            return
+    local function setTransparency(target, transparency)
+        if target.animation then
+            target.animation:Cancel()
         end
 
-        if highlighted then
-            if highlighted.animation then
-                highlighted.animation:Cancel()
-            end
+        local fade = creator.activeFades[target.root]
+        if fade then
+            fade:setTransparency(target.root, "BackgroundTransparency", transparency)
+        else
+            target.animation = tween.play(target.root, { BackgroundTransparency = transparency }, "hover")
+        end
+    end
 
-            highlighted.animation = tween.play(highlighted.root, { BackgroundTransparency = 1 }, "hover")
+    local function highlight()
+        local target = active and active.handle or hovered
+        if highlighted and highlighted ~= target then
+            setTransparency(highlighted, 1)
         end
 
         highlighted = target
         if highlighted then
-            if highlighted.animation then
-                highlighted.animation:Cancel()
-            end
-
-            highlighted.animation = tween.play(highlighted.root, { BackgroundTransparency = 0.8 }, "hover")
+            local theme = window:getTheme()
+            setTransparency(
+                highlighted,
+                active and theme["resize.pressTransparency"] or theme["resize.hoverTransparency"]
+            )
         end
     end
 
@@ -103,7 +108,7 @@ return function(window, parent)
                 ZIndex = 3,
                 Active = true,
                 Parent = parent,
-                themeTag = { BackgroundColor3 = "focusRing" },
+                themeTag = { BackgroundColor3 = "color.accent" },
             }, {
                 new("UICorner", { CornerRadius = UDim.new(0, edge / 2) }),
             }),

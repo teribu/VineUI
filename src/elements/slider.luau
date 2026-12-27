@@ -7,7 +7,7 @@ return function(owner, parent, config)
         order = config.order,
         title = config.title or config.name or "Slider",
         description = config.description,
-        accessoryWidth = 131,
+        accessoryWidth = config.input == false and 72 or 131,
         body = true,
     })
 

@@ -2,8 +2,10 @@ local userInputService = game:GetService("UserInputService")
 
 local creator = require(script.Parent.Parent.modules.creator)
 local searchIndex = require(script.Parent.Parent.modules.searchIndex)
+local bindScrollbar = require(script.Parent.Parent.modules.scrollbar)
 local text = require(script.Parent.text)
 local tween = require(script.Parent.Parent.modules.tween)
+local createBackgroundBlur = require(script.Parent.Parent.modules.backgroundBlur)
 local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
 
 local new = creator.new
@@ -21,17 +23,17 @@ return function(window)
     })
 
     local backdropCorner = new("UICorner", { CornerRadius = window.corner.CornerRadius })
+    local backdropBlur = createBackgroundBlur(window, "Light", nil, { Color = "search.backdropBlurColor" })
+
     new("TextButton", {
         Name = "Backdrop",
         Text = "",
         Size = UDim2.fromScale(1, 1),
-        BackgroundColor3 = Color3.new(0, 0, 0),
-        BackgroundTransparency = 0.75,
         Active = true,
         Selectable = false,
         Parent = search.root,
-        themeTag = { BackgroundTransparency = "searchBackdropTransparency" },
-    }, { backdropCorner })
+        themeTag = { BackgroundColor3 = "search.backdrop", BackgroundTransparency = "search.backdropTransparency" },
+    }, { backdropCorner, backdropBlur.instance })
     local layoutScale = new("UIScale")
     local panelHolder = new("Frame", {
         Name = "SearchPanelHolder",
@@ -41,37 +43,40 @@ return function(window)
         Parent = search.root,
     }, { layoutScale })
     local motionScale = new("UIScale", { Scale = 0.96 })
+    local blur = createBackgroundBlur(window, "Medium", "search.transparency")
+
     search.panel = new("TextButton", {
         Name = "CommandSearch",
+        BackgroundTransparency = 0,
         Text = "",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 0,
         Selectable = false,
         Parent = panelHolder,
-        themeTag = { BackgroundColor3 = "searchSurface", BackgroundTransparency = "searchTransparency" },
+        themeTag = {
+            BackgroundColor3 = "surface.search",
+        },
     }, {
         motionScale,
+        blur.instance,
         new("UICorner", { CornerRadius = UDim.new(0, 16) }),
         new("UIShadow", {
             BlurRadius = UDim.new(0, 24),
             Offset = UDim2.fromOffset(0, 8),
             Spread = UDim2.fromOffset(4, 3),
             ZIndex = -1,
-            Transparency = 0.8,
-            themeTag = { Color = "shadow" },
+            themeTag = { Color = "search.shadow", Transparency = "search.shadowTransparency" },
         }),
-        new("UIStroke", { Transparency = 0.2, themeTag = { Color = "stroke" } }),
+        new("UIStroke", { themeTag = { Color = "color.stroke", Transparency = "search.strokeTransparency" } }),
     })
 
     local queryBar = new("Frame", {
         Name = "QueryBar",
         Position = UDim2.fromOffset(12, 12),
         Size = UDim2.new(1, -24, 0, 40),
-        BackgroundTransparency = 0.9,
         Parent = search.panel,
-        themeTag = { BackgroundColor3 = "searchHighlight" },
+        themeTag = { BackgroundColor3 = "search.query", BackgroundTransparency = "search.queryTransparency" },
     }, { new("UICorner", { CornerRadius = UDim.new(0, 8) }) })
     new("Frame", {
         Position = UDim2.new(0, 13, 0.5, -7),
@@ -79,16 +84,15 @@ return function(window)
         Parent = queryBar,
     }, {
         new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-        new("UIStroke", { Thickness = 1.5, themeTag = { Color = "muted" } }),
+        new("UIStroke", { Thickness = 1.5, themeTag = { Color = "color.muted" } }),
     })
 
     new("Frame", {
         Position = UDim2.new(0, 23, 0.5, 3),
         Size = UDim2.fromOffset(6, 2),
         Rotation = 45,
-        BackgroundTransparency = 0,
         Parent = queryBar,
-        themeTag = { BackgroundColor3 = "muted" },
+        themeTag = { BackgroundColor3 = "color.muted", BackgroundTransparency = "search.opaqueTransparency" },
     })
 
     search.input = new("TextBox", {
@@ -97,11 +101,14 @@ return function(window)
         PlaceholderText = "Search by name or flag",
         TextSize = 16,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1,
         Position = UDim2.fromOffset(38, 0),
         Size = UDim2.new(1, -49, 1, 0),
         Parent = queryBar,
-        themeTag = { TextColor3 = "text", PlaceholderColor3 = "muted" },
+        themeTag = {
+            BackgroundTransparency = "search.hiddenTransparency",
+            TextColor3 = "color.text",
+            PlaceholderColor3 = "color.muted",
+        },
     })
 
     search.list = new("ScrollingFrame", {
@@ -112,20 +119,37 @@ return function(window)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         Active = true,
         Parent = search.panel,
-        themeTag = { ScrollBarImageColor3 = "muted" },
+        themeTag = { ScrollBarImageColor3 = "color.muted" },
     }, {
         new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }),
     })
 
+    bindScrollbar(search.list)
     local fade = createVisibilityFade(window, search.root, function(amount)
+        blur:setVisible(amount < 1)
+
         motionScale.Scale = 1 - amount * 0.04
     end)
 
-    local animation
+    local animation, blurAnimation
+
+    local function cancelAnimations()
+        if animation then
+            animation:Cancel()
+            animation = nil
+        end
+
+        if blurAnimation then
+            blurAnimation:Cancel()
+            blurAnimation = nil
+        end
+    end
 
     local function choose(option)
         if search.opened and window:jumpToOption(option.flag) then
             searchIndex.record(window.library, option.flag)
+            window.library:_notifySearchHistoryChanged(option)
+            window.preferencesChanged:Fire()
             search:setOpen(false)
         end
     end
@@ -137,16 +161,18 @@ return function(window)
             LayoutOrder = order,
             Size = UDim2.new(1, -4, 0, 48),
             Parent = search.list,
-            themeTag = { BackgroundColor3 = "searchHighlight" },
+            themeTag = { BackgroundColor3 = "search.highlight" },
         }, {
             new("UICorner", { CornerRadius = UDim.new(0, 7) }),
             new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingTop = UDim.new(0, 4) }),
             new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }),
         })
 
-        local label = text(row, { text = option.name .. "  ·  " .. option.flag, textSize = 14, order = 1 })
-        local path =
-            text(row, { text = "Found in " .. searchIndex.path(option), textSize = 12, color = "muted", order = 2 })
+        local label = text(row, { text = option.name .. "  \u{00B7}  " .. option.flag, textSize = 14, order = 1 })
+        local path = text(
+            row,
+            { text = "Found in " .. searchIndex.path(option), textSize = 12, color = "color.muted", order = 2 }
+        )
         label.TextWrapped = false
         path.TextWrapped = false
         label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -169,8 +195,20 @@ return function(window)
         end
 
         self.selected = math.clamp(index, 1, #self.entries)
+        local theme = window:getTheme()
+
         for i, row in self.buttons do
-            fade:setTransparency(row, "BackgroundTransparency", i == self.selected and 0.9 or 1)
+            local transparency = i == self.selected and theme["search.highlightTransparency"]
+                or theme["search.hiddenTransparency"]
+            fade:setTransparency(row, "BackgroundTransparency", transparency)
+        end
+    end
+
+    function search:applyTheme(theme)
+        self:setSelected(self.selected)
+        if backdropBlur.instance and not blurAnimation then
+            backdropBlur.instance.Transparency = self.opened and theme["search.backdropBlurTransparency"]
+                or theme["search.hiddenTransparency"]
         end
     end
 
@@ -198,7 +236,7 @@ return function(window)
             end
 
             order += 1
-            text(self.list, { text = title, textSize = 12, color = "muted", order = order })
+            text(self.list, { text = title, textSize = 12, color = "color.muted", order = order })
 
             for _, option in options do
                 order += 1
@@ -210,7 +248,7 @@ return function(window)
         group(self.input.Text:match("%S") and "results" or "suggested", results)
 
         if #self.entries == 0 then
-            text(self.list, { text = "No matching controls", textSize = 14, color = "muted" })
+            text(self.list, { text = "No matching controls", textSize = 14, color = "color.muted" })
         end
 
         creator.setTheme(self.list, window:getTheme())
@@ -228,15 +266,16 @@ return function(window)
     end
 
     function search:setOpen(open)
-        if open == self.opened then
+        if window.destroyed or open == self.opened then
             return
         end
 
         self.opened = open
-        if animation then
-            animation:Cancel()
-            animation = nil
+        if open and window.keyCapture then
+            window.keyCapture:cancelCapture()
         end
+
+        cancelAnimations()
 
         self.panel.Interactable = open
         if open then
@@ -253,7 +292,31 @@ return function(window)
 
         fade:capture()
         self.root.Visible = true
-        local motion = tween.play(fade.amount, { Value = open and 0 or 1 }, open and "show" or "hide")
+        local preset = open and "show" or "hide"
+
+        if backdropBlur.instance then
+            local theme = window:getTheme()
+            local transparency = open and theme["search.backdropBlurTransparency"] or theme["search.hiddenTransparency"]
+
+            if open then
+                backdropBlur:setVisible(true)
+            end
+
+            local blurMotion = tween.play(backdropBlur.instance, { Transparency = transparency }, preset)
+            blurAnimation = blurMotion
+            blurMotion.Completed:Once(function(state)
+                if state == Enum.PlaybackState.Completed and blurAnimation == blurMotion then
+                    blurAnimation = nil
+                    if self.opened then
+                        backdropBlur.instance.Transparency = window:getTheme()["search.backdropBlurTransparency"]
+                    else
+                        backdropBlur:setVisible(false)
+                    end
+                end
+            end)
+        end
+
+        local motion = tween.play(fade.amount, { Value = open and 0 or 1 }, preset)
         animation = motion
         motion.Completed:Once(function(state)
             if state == Enum.PlaybackState.Completed and animation == motion then
@@ -285,10 +348,7 @@ return function(window)
     function search:destroy()
         self.opened = false
         creator.disconnect(self.rows)
-
-        if animation then
-            animation:Cancel()
-        end
+        cancelAnimations()
     end
 
     addSignal(window, window.corner:GetPropertyChangedSignal("CornerRadius"), function()

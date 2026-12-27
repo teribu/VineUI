@@ -9,12 +9,14 @@ src\components\dragHandle
 src\components\dropdownControl
 src\components\field
 src\components\header
+src\components\keySystem
 src\components\notification
 src\components\rangeSlider
 src\components\resizeHandles
 src\components\search
 src\components\snapPreview
 src\components\splash
+src\components\splashLayout
 src\components\statusBar
 src\components\switch
 src\components\tab
@@ -25,23 +27,29 @@ Folder: elements
 src\elements\barChart
 src\elements\button
 src\elements\card
+src\elements\colorPicker
 src\elements\columns
 src\elements\dataTable
+src\elements\divider
 src\elements\dropdown
 src\elements\init
 src\elements\input
+src\elements\keybind
 src\elements\label
 src\elements\metric
+src\elements\paragraph
 src\elements\slider
 src\elements\toggle
 src\init
 Folder: modules
+src\modules\backgroundBlur
 src\modules\controlMetrics
 src\modules\creator
 src\modules\defaultProperties
 src\modules\interaction
 src\modules\presets
 src\modules\resizeLayout
+src\modules\scrollbar
 src\modules\searchIndex
 src\modules\snapLayout
 src\modules\tween
@@ -57,11 +65,11 @@ local VineUI = Instance.new("ModuleScript")
 VineUI.Name = "VineUI"
 
 -- Folder: components
-local v18 = Instance.new("Folder", VineUI)
-v18.Name = "components"
+local v20 = Instance.new("Folder", VineUI)
+v20.Name = "components"
 
 -- src\components\button
-local v1 = Instance.new('ModuleScript', v18)
+local v1 = Instance.new('ModuleScript', v20)
 v1.Name = "button"
 
 Modules[v1] = function(script, require)
@@ -74,10 +82,17 @@ Modules[v1] = function(script, require)
     local inputTypes = Enum.UserInputType
     
     local styles = {
-        theme = { background = "accent", text = "text", idle = 1, hover = 0.92, themedHover = true },
-        primary = { background = "accent", text = "onAccent", idle = 0, hover = 0.13 },
-        outline = { background = "accent", themedHover = true, text = "text", idle = 1, hover = 0.8, stroke = true },
-        link = { background = "accent", themedHover = true, text = "text", idle = 1, hover = 0.8 },
+        theme = { background = "color.accent", text = "color.text", idle = 1, hover = 0.92, themedHover = true },
+        primary = { background = "color.accent", text = "color.onAccent", idle = 0, hover = 0.13 },
+        outline = {
+            background = "color.accent",
+            themedHover = true,
+            text = "color.text",
+            idle = 1,
+            hover = 0.8,
+            stroke = true,
+        },
+        link = { background = "color.accent", themedHover = true, text = "color.text", idle = 1, hover = 0.8 },
     }
     
     return function(owner, parent, config)
@@ -96,8 +111,20 @@ Modules[v1] = function(script, require)
                 TextColor3 = style.text,
             },
         }, {
-            new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            new("UICorner", { CornerRadius = config.cornerRadius or UDim.new(1, 0) }),
         })
+    
+        if config.image then
+            new("ImageLabel", {
+                Name = "Icon",
+                Image = config.image,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.fromOffset(20, 20),
+                Parent = button,
+                themeTag = { ImageColor3 = style.text },
+            })
+        end
     
         local stroke
         if style.stroke then
@@ -106,7 +133,7 @@ Modules[v1] = function(script, require)
                 ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
                 Thickness = 1,
                 Transparency = 0.32,
-                themeTag = { Color = "focusRing" },
+                themeTag = { Color = "color.focusRing" },
             })
         end
     
@@ -133,8 +160,8 @@ Modules[v1] = function(script, require)
     
             local preset = pressedInput and "press" or "hover"
             local theme = style.themedHover and owner.getTheme and owner:getTheme()
-            local hover = theme and theme.buttonHoverTransparency or style.hover
-            local press = theme and theme.buttonPressTransparency or style.hover
+            local hover = theme and theme["button.hoverTransparency"] or style.hover
+            local press = theme and theme["button.pressTransparency"] or style.hover
             local transparency = pressedInput and press or (highlighted and hover or style.idle)
     
             buttonTween = tween.play(button, { BackgroundTransparency = transparency }, preset)
@@ -190,7 +217,7 @@ Modules[v1] = function(script, require)
 end
 
 -- src\components\dragHandle
-local v2 = Instance.new('ModuleScript', v18)
+local v2 = Instance.new('ModuleScript', v20)
 v2.Name = "dragHandle"
 
 Modules[v2] = function(script, require)
@@ -213,7 +240,7 @@ Modules[v2] = function(script, require)
             Name = "Grip",
             Size = UDim2.fromOffset(42, 4),
             BackgroundTransparency = 0.28,
-            themeTag = { BackgroundColor3 = "muted" },
+            themeTag = { BackgroundColor3 = "color.muted" },
         }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local grabber = new("Frame", {
             Name = "GrabberHitbox",
@@ -415,7 +442,7 @@ Modules[v2] = function(script, require)
 end
 
 -- src\components\dropdownControl
-local v3 = Instance.new('ModuleScript', v18)
+local v3 = Instance.new('ModuleScript', v20)
 v3.Name = "dropdownControl"
 
 Modules[v3] = function(script, require)
@@ -427,8 +454,10 @@ Modules[v3] = function(script, require)
     local new = creator.new
     
     return function(owner, accessory, body, config)
-        local dropdown = { options = config.options or {}, open = false }
+        local dropdown = { options = config.options or {}, open = false, multi = config.multi == true }
+        local indicators = {}
         local rowHeight, rowGap = 30, 4
+        local dotSize, dotGap = 5, 6
         local animation
     
         body.Visible = false
@@ -463,16 +492,58 @@ Modules[v3] = function(script, require)
             new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, rowGap) }),
         })
     
-        function dropdown:setOpen(open)
-            local option = self.options[self.value]
-            open = open == true and #self.options > 0
-            self.trigger.Text = (option or "Select an option") .. (open and "  ▲" or "  ▼")
+        local function updateSelection(animate)
+            local label = dropdown.options[dropdown.value]
+            if dropdown.multi then
+                local labels = {}
+                for index, indicator in indicators do
+                    local selected = table.find(dropdown.value, index) ~= nil
+                    if selected ~= indicator.selected then
+                        indicator.selected = selected
+                        if indicator.motion then
+                            indicator.motion:Cancel()
+                        end
     
+                        local size = selected and UDim2.fromOffset(dotSize, dotSize) or UDim2.fromOffset(0, 0)
+                        if animate then
+                            indicator.dot.Visible = true
+                            local motion = tween.play(indicator.dot, { Size = size }, "hover")
+                            indicator.motion = motion
+    
+                            if not selected then
+                                motion.Completed:Once(function(state)
+                                    if state == Enum.PlaybackState.Completed and indicator.motion == motion then
+                                        indicator.dot.Visible = false
+                                    end
+                                end)
+                            end
+                        else
+                            indicator.dot.Visible = selected
+                            indicator.dot.Size = size
+                        end
+                    end
+    
+                    if selected then
+                        table.insert(labels, dropdown.options[index])
+                    end
+                end
+    
+                label = #labels > 0 and table.concat(labels, ", ") or nil
+            end
+    
+            dropdown.trigger.Text = (label or "Select an option") .. (dropdown.open and "  ▲" or "  ▼")
+        end
+    
+        function dropdown:setOpen(open)
+            open = open == true and #self.options > 0
             if self.open == open then
+                updateSelection()
                 return
             end
     
             self.open = open
+            updateSelection()
+    
             if animation then
                 animation:Cancel()
             end
@@ -496,7 +567,58 @@ Modules[v3] = function(script, require)
             end
         end
     
+        local function setMultiple(values, notify)
+            if type(values) ~= "table" then
+                return false
+            end
+    
+            local selected = {}
+            for _, value in ipairs(values) do
+                local index = type(value) == "string" and table.find(dropdown.options, value) or value
+                if dropdown.options[index] then
+                    selected[index] = true
+                end
+            end
+    
+            local indices, labels = {}, {}
+            for index, label in ipairs(dropdown.options) do
+                if selected[index] then
+                    table.insert(indices, index)
+                    table.insert(labels, label)
+                end
+            end
+    
+            if next(values) and #indices == 0 then
+                return false
+            end
+    
+            local changed = not dropdown.value or #indices ~= #dropdown.value
+            if not changed then
+                for i, index in indices do
+                    if dropdown.value[i] ~= index then
+                        changed = true
+                        break
+                    end
+                end
+            end
+    
+            if changed then
+                dropdown.value = table.freeze(indices)
+                updateSelection(notify ~= false)
+    
+                if notify ~= false and config.changed then
+                    config.changed(table.clone(indices), labels)
+                end
+            end
+    
+            return true
+        end
+    
         function dropdown:setValue(index, notify)
+            if self.multi then
+                return setMultiple(index, notify)
+            end
+    
             if not self.options[index] then
                 return false
             end
@@ -512,20 +634,85 @@ Modules[v3] = function(script, require)
             return true
         end
     
+        local function selectOption(index)
+            if not dropdown.multi then
+                dropdown:setValue(index)
+                return
+            end
+    
+            local values = table.clone(dropdown.value)
+            local existing = table.find(values, index)
+    
+            if existing then
+                table.remove(values, existing)
+            else
+                table.insert(values, index)
+            end
+    
+            dropdown:setValue(values)
+        end
+    
+        dropdown.trigger.TextTruncate = Enum.TextTruncate.AtEnd
         for index, option in dropdown.options do
-            button(owner, dropdown.list, {
-                text = option,
+            local row = button(owner, dropdown.list, {
+                name = option,
+                text = dropdown.multi and "" or option,
                 flash = false,
                 order = index,
                 size = UDim2.new(1, 0, 0, rowHeight),
                 textSize = config.textSize or metrics.textSize,
                 activate = function()
-                    dropdown:setValue(index)
+                    selectOption(index)
                 end,
             })
+    
+            if dropdown.multi then
+                new("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    HorizontalAlignment = Enum.HorizontalAlignment.Center,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, dotGap),
+                    Parent = row,
+                })
+    
+                new("TextLabel", {
+                    Name = "OptionLabel",
+                    LayoutOrder = 2,
+                    Text = option,
+                    TextSize = row.TextSize,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2.fromOffset(0, rowHeight),
+                    Parent = row,
+                    themeTag = { TextColor3 = "color.text" },
+                }, {
+                    new(
+                        "UISizeConstraint",
+                        { MaxSize = Vector2.new(math.max(1, width - dotSize - dotGap - 16), rowHeight) }
+                    ),
+                })
+    
+                indicators[index] = {
+                    selected = false,
+                    dot = new("Frame", {
+                        Name = "SelectionDot",
+                        LayoutOrder = 1,
+                        Visible = false,
+                        Size = UDim2.fromOffset(0, 0),
+                        BackgroundTransparency = 0,
+                        Parent = row,
+                        themeTag = { BackgroundColor3 = "color.accent" },
+                    }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+                }
+            end
         end
     
-        if not dropdown:setValue(config.value or 1, false) then
+        if dropdown.multi then
+            if not dropdown:setValue(config.value or {}, false) then
+                dropdown:setValue({}, false)
+            end
+        elseif not dropdown:setValue(config.value or 1, false) then
             dropdown:setOpen(false)
         end
     
@@ -534,7 +721,7 @@ Modules[v3] = function(script, require)
 end
 
 -- src\components\field
-local v4 = Instance.new('ModuleScript', v18)
+local v4 = Instance.new('ModuleScript', v20)
 v4.Name = "field"
 
 Modules[v4] = function(script, require)
@@ -556,8 +743,8 @@ Modules[v4] = function(script, require)
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = config.plain and 1 or 0,
             themeTag = {
-                BackgroundColor3 = "layer",
-                BackgroundTransparency = not config.plain and "fieldTransparency" or nil,
+                BackgroundColor3 = "color.layer",
+                BackgroundTransparency = not config.plain and "field.transparency" or nil,
             },
         }, {
             new("UICorner", { CornerRadius = UDim.new(0, 10) }),
@@ -622,7 +809,7 @@ Modules[v4] = function(script, require)
                         name = "Description",
                         text = config.description,
                         textSize = 16,
-                        color = "muted",
+                        color = "color.muted",
                         order = 2,
                     })
                 end
@@ -639,7 +826,7 @@ Modules[v4] = function(script, require)
                         FillDirection = Enum.FillDirection.Horizontal,
                         HorizontalAlignment = Enum.HorizontalAlignment.Right,
                         VerticalAlignment = Enum.VerticalAlignment.Center,
-                        Padding = UDim.new(0, 6),
+                        Padding = UDim.new(0, config.accessoryGap or 6),
                         SortOrder = Enum.SortOrder.LayoutOrder,
                     }),
                 })
@@ -686,12 +873,13 @@ Modules[v4] = function(script, require)
 end
 
 -- src\components\header
-local v5 = Instance.new('ModuleScript', v18)
+local v5 = Instance.new('ModuleScript', v20)
 v5.Name = "header"
 
 Modules[v5] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     local interaction = require(script.Parent.Parent.modules.interaction)
+    local bindScrollbar = require(script.Parent.Parent.modules.scrollbar)
     local tween = require(script.Parent.Parent.modules.tween)
     
     local new = creator.new
@@ -728,8 +916,10 @@ Modules[v5] = function(script, require)
             ScrollBarThickness = 2,
             Size = UDim2.fromScale(1, 1),
             Parent = header.root,
-            themeTag = { ScrollBarImageColor3 = "stroke" },
+            themeTag = { ScrollBarImageColor3 = "color.stroke" },
         })
+    
+        bindScrollbar(header.strip)
     
         local tabList = new("Frame", {
             Name = "TabList",
@@ -753,7 +943,7 @@ Modules[v5] = function(script, require)
             Visible = false,
             ZIndex = 2,
             Parent = header.strip,
-            themeTag = { BackgroundColor3 = "focusRing" },
+            themeTag = { BackgroundColor3 = "color.focusRing" },
         }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local indicator = header.indicator
         local indicatorSlide
@@ -826,18 +1016,19 @@ Modules[v5] = function(script, require)
             end
     
             local textTransparency = selected and 0 or (item.hovered and 0.12 or 0.3)
-            local background = not selected and item.hovered and Color3.new(1, 1, 1) or theme.layer
-            local transparency = selected and theme.cardTransparency or (item.hovered and theme.hoverTabTransparency or 1)
+            local background = not selected and item.hovered and Color3.new(1, 1, 1) or theme["color.layer"]
+            local transparency = selected and theme["card.transparency"]
+                or (item.hovered and theme["tab.hoverTransparency"] or 1)
     
             if preset and not fade.active then
                 item.colorTween = tween.play(item.button, {
-                    TextColor3 = theme.text,
+                    TextColor3 = theme["color.text"],
                     TextTransparency = textTransparency,
                     BackgroundColor3 = background,
                     BackgroundTransparency = transparency,
                 }, preset)
             else
-                item.button.TextColor3 = theme.text
+                item.button.TextColor3 = theme["color.text"]
                 fade:setTransparency(item.button, "TextTransparency", textTransparency)
                 item.button.BackgroundColor3 = background
                 fade:setTransparency(item.button, "BackgroundTransparency", transparency)
@@ -869,7 +1060,7 @@ Modules[v5] = function(script, require)
                 Thickness = 1,
                 Transparency = 1,
                 Parent = button,
-                themeTag = { Color = "accent" },
+                themeTag = { Color = "color.accent" },
             })
     
             local item = { button = button, connections = {} }
@@ -931,27 +1122,207 @@ Modules[v5] = function(script, require)
     end
 end
 
--- src\components\notification
-local v6 = Instance.new('ModuleScript', v18)
-v6.Name = "notification"
+-- src\components\keySystem
+local v6 = Instance.new('ModuleScript', v20)
+v6.Name = "keySystem"
 
 Modules[v6] = function(script, require)
+    local creator = require(script.Parent.Parent.modules.creator)
+    local createSplashLayout = require(script.Parent.splashLayout)
+    local textInput = require(script.Parent.textInput)
+    local button = require(script.Parent.button)
+    
+    local new = creator.new
+    local buttonSize = 36
+    local gap = 8
+    
+    return function(parent, config, library, onAccepted)
+        local theme = creator.resolveTheme(library.themes[config.theme] or library.themes[library.themes.default])
+        local owner = { connections = {} }
+    
+        function owner:getTheme()
+            return theme
+        end
+    
+        local placeholder = config.placeholder or "Enter Key"
+        local busy = false
+        local resetTask
+        local screen, input
+    
+        local function cancelReset()
+            if resetTask then
+                task.cancel(resetTask)
+                resetTask = nil
+            end
+        end
+    
+        local function showFeedback(message)
+            cancelReset()
+            input.Text = ""
+            input.PlaceholderText = message
+            resetTask = task.delay(1, function()
+                resetTask = nil
+                if screen.Parent then
+                    input.PlaceholderText = placeholder
+                end
+            end)
+        end
+    
+        local function submit()
+            if busy or not screen.Parent then
+                return
+            end
+    
+            local key = input.Text:match("^%s*(.-)%s*$")
+            input.Text = ""
+    
+            if key == "" then
+                return
+            end
+    
+            cancelReset()
+            busy = true
+            input.TextEditable = false
+            local ok, accepted = library:safeCallback("keySystem.check", config.check, key)
+    
+            if not screen.Parent then
+                return
+            end
+    
+            if ok and accepted == true then
+                input.Text = ""
+                input.PlaceholderText = "Authenticated!"
+                task.wait(1)
+    
+                if screen.Parent then
+                    screen:Destroy()
+                    onAccepted()
+                end
+    
+                return
+            end
+    
+            busy = false
+            input.TextEditable = true
+            showFeedback("Invalid Key")
+        end
+    
+        local function copy()
+            if busy or not screen.Parent then
+                return
+            end
+    
+            if config.onCopy then
+                busy = true
+                local ok, copied = library:safeCallback("keySystem.onCopy", config.onCopy, input.Text)
+                busy = false
+    
+                if screen.Parent and ok and copied ~= false then
+                    showFeedback("Link copied")
+                end
+            elseif input.Text ~= "" then
+                input:CaptureFocus()
+                input.CursorPosition = #input.Text + 1
+                input.SelectionStart = 1
+            end
+        end
+    
+        screen, input = createSplashLayout(parent, library, {
+            name = "VineUIKeySystem",
+            title = config.title,
+            theme = theme,
+            displayOrder = config.displayOrder or 21,
+            splashImage = config.splashImage,
+        }, function(content, font)
+            local row = new("Frame", {
+                Name = "KeyControls",
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.fromScale(1, 0.5),
+                Size = UDim2.new(0.46, 0, 0, buttonSize),
+                Parent = content,
+            }, {
+                new("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, gap),
+                }),
+            })
+    
+            local field = textInput(row, {
+                owner = owner,
+                name = "KeyInput",
+                font = font,
+                paddingBottom = 4,
+                placeholder = placeholder,
+                size = UDim2.new(1, -2 * (buttonSize + gap), 1, 0),
+            })
+    
+            button(owner, row, {
+                name = "Copy",
+                text = "",
+                image = "rbxassetid://10709812159",
+                size = UDim2.fromOffset(buttonSize, buttonSize),
+                cornerRadius = UDim.new(0, 10),
+                order = 1,
+                style = "outline",
+                activate = copy,
+            })
+    
+            button(owner, row, {
+                name = "Submit",
+                text = "",
+                image = "rbxassetid://10709768347",
+                size = UDim2.fromOffset(buttonSize, buttonSize),
+                cornerRadius = UDim.new(0, 10),
+                order = 2,
+                style = "primary",
+                activate = submit,
+            })
+    
+            return field
+        end)
+    
+        creator.addSignal(owner, input.FocusLost, function(enterPressed)
+            if enterPressed then
+                task.defer(submit)
+            end
+        end)
+    
+        screen.Destroying:Connect(function()
+            cancelReset()
+            creator.disconnect(owner)
+        end)
+    
+        return screen
+    end
+end
+
+-- src\components\notification
+local v7 = Instance.new('ModuleScript', v20)
+v7.Name = "notification"
+
+Modules[v7] = function(script, require)
     local userInputService = game:GetService("UserInputService")
+    local textService = game:GetService("TextService")
     
     local creator = require(script.Parent.Parent.modules.creator)
     local tween = require(script.Parent.Parent.modules.tween)
     local text = require(script.Parent.text)
+    local createBackgroundBlur = require(script.Parent.Parent.modules.backgroundBlur)
     local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
     
     local new = creator.new
     local addSignal = creator.addSignal
     local maximum = 5
     local defaultWidth = 330
-    local collapsedHeight = 72
+    local collapsedHeight = 48
     local cornerRadius = UDim.new(0, 11)
     local expandedGap = 12
     local stackStep = 8
     local stackInset = 11
+    local padding = 12
+    local textGap = 2
+    local closeSpace = 34
     
     return function(window, parent, settings)
         settings = settings or {}
@@ -1067,26 +1438,68 @@ Modules[v6] = function(script, require)
             end)
         end
     
-        local function measure(entry)
-            local height = math.max(minHeight, math.round(entry.copy.AbsoluteSize.Y / stack.scale.Scale))
-            if height ~= entry.contentHeight then
-                entry.contentHeight = height
-                queueLayout()
+        local function textHeight(label, width)
+            local params = new("GetTextBoundsParams", {
+                Font = label.FontFace,
+                Size = label.TextSize,
+                Text = label.Text,
+                Width = width,
+            })
+    
+            local ok, bounds = pcall(textService.GetTextBoundsAsync, textService, params)
+            params:Destroy()
+    
+            if ok then
+                return math.ceil(bounds.Y) + 1
             end
+    
+            return math.max(label.TextSize, math.ceil(label.TextBounds.Y / stack.scale.Scale))
+        end
+    
+        local function measure(entry)
+            entry.measurement = (entry.measurement or 0) + 1
+            local measurement = entry.measurement
+            local width = math.max(1, stack.width - padding - closeSpace)
+    
+            task.spawn(function()
+                local titleHeight = textHeight(entry.title, width)
+                local messageHeight = entry.message and textHeight(entry.message, width) or 0
+    
+                if entry.closed or measurement ~= entry.measurement then
+                    return
+                end
+    
+                local height = titleHeight + 2 * padding
+                entry.title.Size = UDim2.new(1, 0, 0, titleHeight)
+    
+                if entry.message then
+                    entry.message.Size = UDim2.new(1, 0, 0, messageHeight)
+                    height += textGap + messageHeight
+                end
+    
+                entry.contentHeight = math.max(minHeight, height)
+                entry.copy.Size = UDim2.fromOffset(width, entry.contentHeight)
+                queueLayout()
+            end)
         end
     
         function stack:resize(scale)
+            local viewport = window.gui.AbsoluteSize
+            if viewport.X <= 0 or viewport.Y <= 0 then
+                return
+            end
+    
             self.scale.Scale = scale
-            local width = math.clamp((window.gui.AbsoluteSize.X - 36) / scale, 1, maxWidth)
+            local width = math.clamp((viewport.X - 60) / scale, 1, maxWidth)
     
             if width ~= self.width then
                 self.width = width
                 for _, entry in self.entries do
-                    entry.copy.Size = UDim2.fromOffset(math.max(1, width - 46), 0)
+                    measure(entry)
                 end
-    
-                queueLayout()
             end
+    
+            self:layout()
         end
     
         local function finish(entry)
@@ -1113,23 +1526,14 @@ Modules[v6] = function(script, require)
         end
     
         local function present(entry, visible, onComplete)
-            if entry.appearance then
-                entry.appearance:Cancel()
-            end
-    
             entry.fade:capture()
-            local motion = tween.play(entry.fade.amount, { Value = visible and 0 or 1 }, visible and "show" or "hide")
-            entry.appearance = motion
-            motion.Completed:Once(function(state)
-                if state == Enum.PlaybackState.Completed and entry.appearance == motion then
-                    entry.appearance = nil
-                    if visible then
-                        entry.fade:reset()
-                    end
+            entry.fade:play(visible, entry.blur, function()
+                if visible then
+                    entry.fade:reset()
+                end
     
-                    if onComplete then
-                        onComplete()
-                    end
+                if onComplete then
+                    onComplete()
                 end
             end)
         end
@@ -1183,13 +1587,14 @@ Modules[v6] = function(script, require)
             config = config or {}
             order += 1
             local entry = { connections = {}, contentHeight = minHeight }
-            entry.border = new("UIStroke", { Transparency = 0.42, themeTag = { Color = "focusRing" } })
+            entry.blur = createBackgroundBlur(window, "Heavy", "notification.transparency")
+            entry.border = new("UIStroke", { Transparency = 0.42, themeTag = { Color = "color.focusRing" } })
             entry.shadow = new("UIShadow", {
                 BlurRadius = UDim.new(0, 16),
                 Offset = UDim2.fromOffset(0, 6),
                 ZIndex = -1,
                 Transparency = 0.8,
-                themeTag = { Color = "shadow" },
+                themeTag = { Color = "color.shadow" },
             })
     
             entry.slot = new("Frame", {
@@ -1208,8 +1613,11 @@ Modules[v6] = function(script, require)
                 Interactable = self.windowVisible,
                 ClipsDescendants = true,
                 Parent = entry.slot,
-                themeTag = { BackgroundColor3 = "notificationSurface" },
+                themeTag = {
+                    BackgroundColor3 = "surface.notification",
+                },
             }, {
+                entry.blur.instance,
                 entry.border,
                 entry.shadow,
                 new("UICorner", { CornerRadius = cornerRadius }),
@@ -1217,7 +1625,7 @@ Modules[v6] = function(script, require)
     
             if window.notificationImage and window.notificationImage ~= "" then
                 new("ImageLabel", {
-                    Name = "BackgroundBlur",
+                    Name = "NotificationImage",
                     Size = UDim2.fromScale(1, 1),
                     ZIndex = 0,
                     Image = window.notificationImage,
@@ -1227,20 +1635,18 @@ Modules[v6] = function(script, require)
                 }, { new("UICorner", { CornerRadius = cornerRadius }) })
             end
     
-            entry.layout = new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) })
-            entry.copy = new("Frame", {
-                Size = UDim2.fromOffset(math.max(1, self.width - 46), 0),
-                AutomaticSize = Enum.AutomaticSize.Y,
-                Parent = entry.root,
-            }, {
-                entry.layout,
-                new("UIPadding", {
-                    PaddingLeft = UDim.new(0, 12),
-                    PaddingRight = UDim.new(0, 12),
-                    PaddingTop = UDim.new(0, 12),
-                    PaddingBottom = UDim.new(0, 12),
-                }),
+            entry.layout = new("UIListLayout", {
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                Padding = UDim.new(0, textGap),
             })
+    
+            entry.copy = new("Frame", {
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, padding, 0.5, 0),
+                Size = UDim2.fromOffset(math.max(1, self.width - padding - closeSpace), minHeight),
+                Parent = entry.root,
+            }, { entry.layout })
     
             entry.title = text(entry.copy, {
                 text = tostring(config.title or "notification"),
@@ -1253,7 +1659,7 @@ Modules[v6] = function(script, require)
                 entry.message = text(entry.copy, {
                     text = tostring(config.text),
                     textSize = 18,
-                    color = "muted",
+                    color = "color.muted",
                     order = 2,
                 })
             end
@@ -1266,7 +1672,7 @@ Modules[v6] = function(script, require)
                 Position = UDim2.new(1, -6, 0, 5),
                 Size = UDim2.fromOffset(26, 26),
                 Parent = entry.root,
-                themeTag = { TextColor3 = "muted" },
+                themeTag = { TextColor3 = "color.muted" },
             })
     
             function entry:close()
@@ -1277,11 +1683,21 @@ Modules[v6] = function(script, require)
                 entry:close()
             end)
     
-            addSignal(entry, entry.copy:GetPropertyChangedSignal("AbsoluteSize"), function()
-                if not entry.closed then
-                    measure(entry)
-                end
-            end)
+            local function watchText(label)
+                label.AutomaticSize = Enum.AutomaticSize.None
+                addSignal(entry, label:GetPropertyChangedSignal("Text"), function()
+                    if not entry.closed then
+                        measure(entry)
+                    end
+                end)
+            end
+    
+            watchText(entry.title)
+            if entry.message then
+                watchText(entry.message)
+            end
+    
+            measure(entry)
     
             entry.fade = createVisibilityFade(entry, entry.root, function(amount)
                 entry.root.Position = UDim2.new(1, 0, 1, 18 * amount)
@@ -1299,6 +1715,7 @@ Modules[v6] = function(script, require)
                 entry.fade:setTransparency(entry.closeButton, "TextTransparency", transparency)
             end)
     
+            entry.blur:update()
             creator.setTheme(entry.root, window:getTheme())
             table.insert(self.entries, entry)
     
@@ -1342,9 +1759,7 @@ Modules[v6] = function(script, require)
                     entry.motion:Cancel()
                 end
     
-                if entry.appearance then
-                    entry.appearance:Cancel()
-                end
+                entry.fade:cancel()
     
                 if entry.detailMotion then
                     entry.detailMotion:Cancel()
@@ -1397,10 +1812,10 @@ Modules[v6] = function(script, require)
 end
 
 -- src\components\rangeSlider
-local v7 = Instance.new('ModuleScript', v18)
-v7.Name = "rangeSlider"
+local v8 = Instance.new('ModuleScript', v20)
+v8.Name = "rangeSlider"
 
-Modules[v7] = function(script, require)
+Modules[v8] = function(script, require)
     local userInputService = game:GetService("UserInputService")
     
     local creator = require(script.Parent.Parent.modules.creator)
@@ -1415,15 +1830,17 @@ Modules[v7] = function(script, require)
     
     return function(owner, body, accessory, config)
         local slider = {}
+        local interactive = config.input ~= false
         local minimum = config.min or 0
         local maximum = config.max or 100
         local step = config.step or 1
     
         assert(maximum > minimum and step > 0, "Invalid slider range")
     
-        slider.track = new("TextButton", {
+        slider.track = new(interactive and "TextButton" or "Frame", {
             Name = "Track",
-            Text = "",
+            Text = interactive and "" or nil,
+            Selectable = interactive,
             Size = UDim2.new(1, 0, 0, 24),
             BackgroundTransparency = 1,
             Parent = body,
@@ -1440,25 +1857,26 @@ Modules[v7] = function(script, require)
             Size = UDim2.new(1, 0, 0, 5),
             BackgroundTransparency = 0.3,
             Parent = slider.track,
-            themeTag = { BackgroundColor3 = "stroke" },
+            themeTag = { BackgroundColor3 = "color.stroke" },
         }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local fill = new("Frame", {
             Name = "Fill",
             BackgroundTransparency = 0,
             Parent = rail,
-            themeTag = { BackgroundColor3 = "accent" },
+            themeTag = { BackgroundColor3 = "color.accent" },
         }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local thumb = new("Frame", {
             Name = "SliderThumb",
+            Visible = interactive,
             Size = UDim2.fromOffset(13, 13),
             AnchorPoint = Vector2.new(0.5, 0.5),
             BackgroundTransparency = 0,
             ZIndex = 2,
             Parent = rail,
-            themeTag = { BackgroundColor3 = "accent" },
+            themeTag = { BackgroundColor3 = "color.accent" },
         }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     
-        slider.readout = textInput(accessory, {
+        local readout = {
             name = "Readout",
             value = "",
             order = 2,
@@ -1466,7 +1884,20 @@ Modules[v7] = function(script, require)
             textSize = 14,
             textXAlignment = Enum.TextXAlignment.Center,
             owner = owner,
-        })
+        }
+    
+        if interactive then
+            slider.readout = textInput(accessory, readout)
+        else
+            slider.readout = new("TextLabel", {
+                Name = "Readout",
+                Size = UDim2.fromOffset(72, 28),
+                TextSize = 14,
+                TextXAlignment = Enum.TextXAlignment.Right,
+                Parent = accessory,
+                themeTag = { TextColor3 = "color.muted" },
+            })
+        end
     
         local fillTween, thumbTween
         function slider:setValue(value, notify)
@@ -1483,8 +1914,8 @@ Modules[v7] = function(script, require)
             local changed = self.value ~= value
     
             self.value = value
-            self.readout.Text = string.format("%g", value)
             local fraction = (value - minimum) / (maximum - minimum)
+            self.readout.Text = interactive and string.format("%g", value) or string.format("%g%%", fraction * 100)
             local fillSize = UDim2.fromScale(fraction, 1)
             local thumbPosition = UDim2.fromScale(fraction, 0.5)
     
@@ -1494,11 +1925,15 @@ Modules[v7] = function(script, require)
             elseif changed then
                 if fillTween then
                     fillTween:Cancel()
-                    thumbTween:Cancel()
+                    if thumbTween then
+                        thumbTween:Cancel()
+                    end
                 end
     
                 fillTween = tween.play(fill, { Size = fillSize }, "resize")
-                thumbTween = tween.play(thumb, { Position = thumbPosition }, "resize")
+                if interactive then
+                    thumbTween = tween.play(thumb, { Position = thumbPosition }, "resize")
+                end
             end
     
             if changed and notify ~= false and config.changed then
@@ -1506,6 +1941,14 @@ Modules[v7] = function(script, require)
             end
     
             return true
+        end
+    
+        if not slider:setValue(config.value or minimum, false) then
+            slider:setValue(minimum, false)
+        end
+    
+        if not interactive then
+            return slider
         end
     
         addSignal(owner, slider.readout.Focused, function()
@@ -1603,19 +2046,15 @@ Modules[v7] = function(script, require)
     
         addSignal(owner, userInputService.WindowFocusReleased, stopDrag)
     
-        if not slider:setValue(config.value or minimum, false) then
-            slider:setValue(minimum, false)
-        end
-    
         return slider
     end
 end
 
 -- src\components\resizeHandles
-local v8 = Instance.new('ModuleScript', v18)
-v8.Name = "resizeHandles"
+local v9 = Instance.new('ModuleScript', v20)
+v9.Name = "resizeHandles"
 
-Modules[v8] = function(script, require)
+Modules[v9] = function(script, require)
     local userInputService = game:GetService("UserInputService")
     
     local creator = require(script.Parent.Parent.modules.creator)
@@ -1647,27 +2086,32 @@ Modules[v8] = function(script, require)
         local hovered
         local highlighted
     
-        local function highlight()
-            local target = active and active.handle or hovered
-            if highlighted == target then
-                return
+        local function setTransparency(target, transparency)
+            if target.animation then
+                target.animation:Cancel()
             end
     
-            if highlighted then
-                if highlighted.animation then
-                    highlighted.animation:Cancel()
-                end
+            local fade = creator.activeFades[target.root]
+            if fade then
+                fade:setTransparency(target.root, "BackgroundTransparency", transparency)
+            else
+                target.animation = tween.play(target.root, { BackgroundTransparency = transparency }, "hover")
+            end
+        end
     
-                highlighted.animation = tween.play(highlighted.root, { BackgroundTransparency = 1 }, "hover")
+        local function highlight()
+            local target = active and active.handle or hovered
+            if highlighted and highlighted ~= target then
+                setTransparency(highlighted, 1)
             end
     
             highlighted = target
             if highlighted then
-                if highlighted.animation then
-                    highlighted.animation:Cancel()
-                end
-    
-                highlighted.animation = tween.play(highlighted.root, { BackgroundTransparency = 0.8 }, "hover")
+                local theme = window:getTheme()
+                setTransparency(
+                    highlighted,
+                    active and theme["resize.pressTransparency"] or theme["resize.hoverTransparency"]
+                )
             end
         end
     
@@ -1721,7 +2165,7 @@ Modules[v8] = function(script, require)
                     ZIndex = 3,
                     Active = true,
                     Parent = parent,
-                    themeTag = { BackgroundColor3 = "focusRing" },
+                    themeTag = { BackgroundColor3 = "color.accent" },
                 }, {
                     new("UICorner", { CornerRadius = UDim.new(0, edge / 2) }),
                 }),
@@ -1834,16 +2278,18 @@ Modules[v8] = function(script, require)
 end
 
 -- src\components\search
-local v9 = Instance.new('ModuleScript', v18)
-v9.Name = "search"
+local v10 = Instance.new('ModuleScript', v20)
+v10.Name = "search"
 
-Modules[v9] = function(script, require)
+Modules[v10] = function(script, require)
     local userInputService = game:GetService("UserInputService")
     
     local creator = require(script.Parent.Parent.modules.creator)
     local searchIndex = require(script.Parent.Parent.modules.searchIndex)
+    local bindScrollbar = require(script.Parent.Parent.modules.scrollbar)
     local text = require(script.Parent.text)
     local tween = require(script.Parent.Parent.modules.tween)
+    local createBackgroundBlur = require(script.Parent.Parent.modules.backgroundBlur)
     local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
     
     local new = creator.new
@@ -1861,17 +2307,17 @@ Modules[v9] = function(script, require)
         })
     
         local backdropCorner = new("UICorner", { CornerRadius = window.corner.CornerRadius })
+        local backdropBlur = createBackgroundBlur(window, "Light", nil, { Color = "search.backdropBlurColor" })
+    
         new("TextButton", {
             Name = "Backdrop",
             Text = "",
             Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = Color3.new(0, 0, 0),
-            BackgroundTransparency = 0.75,
             Active = true,
             Selectable = false,
             Parent = search.root,
-            themeTag = { BackgroundTransparency = "searchBackdropTransparency" },
-        }, { backdropCorner })
+            themeTag = { BackgroundColor3 = "search.backdrop", BackgroundTransparency = "search.backdropTransparency" },
+        }, { backdropCorner, backdropBlur.instance })
         local layoutScale = new("UIScale")
         local panelHolder = new("Frame", {
             Name = "SearchPanelHolder",
@@ -1881,37 +2327,40 @@ Modules[v9] = function(script, require)
             Parent = search.root,
         }, { layoutScale })
         local motionScale = new("UIScale", { Scale = 0.96 })
+        local blur = createBackgroundBlur(window, "Medium", "search.transparency")
+    
         search.panel = new("TextButton", {
             Name = "CommandSearch",
+            BackgroundTransparency = 0,
             Text = "",
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
             Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 0,
             Selectable = false,
             Parent = panelHolder,
-            themeTag = { BackgroundColor3 = "searchSurface", BackgroundTransparency = "searchTransparency" },
+            themeTag = {
+                BackgroundColor3 = "surface.search",
+            },
         }, {
             motionScale,
+            blur.instance,
             new("UICorner", { CornerRadius = UDim.new(0, 16) }),
             new("UIShadow", {
                 BlurRadius = UDim.new(0, 24),
                 Offset = UDim2.fromOffset(0, 8),
                 Spread = UDim2.fromOffset(4, 3),
                 ZIndex = -1,
-                Transparency = 0.8,
-                themeTag = { Color = "shadow" },
+                themeTag = { Color = "search.shadow", Transparency = "search.shadowTransparency" },
             }),
-            new("UIStroke", { Transparency = 0.2, themeTag = { Color = "stroke" } }),
+            new("UIStroke", { themeTag = { Color = "color.stroke", Transparency = "search.strokeTransparency" } }),
         })
     
         local queryBar = new("Frame", {
             Name = "QueryBar",
             Position = UDim2.fromOffset(12, 12),
             Size = UDim2.new(1, -24, 0, 40),
-            BackgroundTransparency = 0.9,
             Parent = search.panel,
-            themeTag = { BackgroundColor3 = "searchHighlight" },
+            themeTag = { BackgroundColor3 = "search.query", BackgroundTransparency = "search.queryTransparency" },
         }, { new("UICorner", { CornerRadius = UDim.new(0, 8) }) })
         new("Frame", {
             Position = UDim2.new(0, 13, 0.5, -7),
@@ -1919,16 +2368,15 @@ Modules[v9] = function(script, require)
             Parent = queryBar,
         }, {
             new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-            new("UIStroke", { Thickness = 1.5, themeTag = { Color = "muted" } }),
+            new("UIStroke", { Thickness = 1.5, themeTag = { Color = "color.muted" } }),
         })
     
         new("Frame", {
             Position = UDim2.new(0, 23, 0.5, 3),
             Size = UDim2.fromOffset(6, 2),
             Rotation = 45,
-            BackgroundTransparency = 0,
             Parent = queryBar,
-            themeTag = { BackgroundColor3 = "muted" },
+            themeTag = { BackgroundColor3 = "color.muted", BackgroundTransparency = "search.opaqueTransparency" },
         })
     
         search.input = new("TextBox", {
@@ -1937,11 +2385,14 @@ Modules[v9] = function(script, require)
             PlaceholderText = "Search by name or flag",
             TextSize = 16,
             TextXAlignment = Enum.TextXAlignment.Left,
-            BackgroundTransparency = 1,
             Position = UDim2.fromOffset(38, 0),
             Size = UDim2.new(1, -49, 1, 0),
             Parent = queryBar,
-            themeTag = { TextColor3 = "text", PlaceholderColor3 = "muted" },
+            themeTag = {
+                BackgroundTransparency = "search.hiddenTransparency",
+                TextColor3 = "color.text",
+                PlaceholderColor3 = "color.muted",
+            },
         })
     
         search.list = new("ScrollingFrame", {
@@ -1952,20 +2403,37 @@ Modules[v9] = function(script, require)
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
             Active = true,
             Parent = search.panel,
-            themeTag = { ScrollBarImageColor3 = "muted" },
+            themeTag = { ScrollBarImageColor3 = "color.muted" },
         }, {
             new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }),
         })
     
+        bindScrollbar(search.list)
         local fade = createVisibilityFade(window, search.root, function(amount)
+            blur:setVisible(amount < 1)
+    
             motionScale.Scale = 1 - amount * 0.04
         end)
     
-        local animation
+        local animation, blurAnimation
+    
+        local function cancelAnimations()
+            if animation then
+                animation:Cancel()
+                animation = nil
+            end
+    
+            if blurAnimation then
+                blurAnimation:Cancel()
+                blurAnimation = nil
+            end
+        end
     
         local function choose(option)
             if search.opened and window:jumpToOption(option.flag) then
                 searchIndex.record(window.library, option.flag)
+                window.library:_notifySearchHistoryChanged(option)
+                window.preferencesChanged:Fire()
                 search:setOpen(false)
             end
         end
@@ -1977,16 +2445,18 @@ Modules[v9] = function(script, require)
                 LayoutOrder = order,
                 Size = UDim2.new(1, -4, 0, 48),
                 Parent = search.list,
-                themeTag = { BackgroundColor3 = "searchHighlight" },
+                themeTag = { BackgroundColor3 = "search.highlight" },
             }, {
                 new("UICorner", { CornerRadius = UDim.new(0, 7) }),
                 new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingTop = UDim.new(0, 4) }),
                 new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }),
             })
     
-            local label = text(row, { text = option.name .. "  ·  " .. option.flag, textSize = 14, order = 1 })
-            local path =
-                text(row, { text = "Found in " .. searchIndex.path(option), textSize = 12, color = "muted", order = 2 })
+            local label = text(row, { text = option.name .. "  \u{00B7}  " .. option.flag, textSize = 14, order = 1 })
+            local path = text(
+                row,
+                { text = "Found in " .. searchIndex.path(option), textSize = 12, color = "color.muted", order = 2 }
+            )
             label.TextWrapped = false
             path.TextWrapped = false
             label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -2009,8 +2479,20 @@ Modules[v9] = function(script, require)
             end
     
             self.selected = math.clamp(index, 1, #self.entries)
+            local theme = window:getTheme()
+    
             for i, row in self.buttons do
-                fade:setTransparency(row, "BackgroundTransparency", i == self.selected and 0.9 or 1)
+                local transparency = i == self.selected and theme["search.highlightTransparency"]
+                    or theme["search.hiddenTransparency"]
+                fade:setTransparency(row, "BackgroundTransparency", transparency)
+            end
+        end
+    
+        function search:applyTheme(theme)
+            self:setSelected(self.selected)
+            if backdropBlur.instance and not blurAnimation then
+                backdropBlur.instance.Transparency = self.opened and theme["search.backdropBlurTransparency"]
+                    or theme["search.hiddenTransparency"]
             end
         end
     
@@ -2038,7 +2520,7 @@ Modules[v9] = function(script, require)
                 end
     
                 order += 1
-                text(self.list, { text = title, textSize = 12, color = "muted", order = order })
+                text(self.list, { text = title, textSize = 12, color = "color.muted", order = order })
     
                 for _, option in options do
                     order += 1
@@ -2050,7 +2532,7 @@ Modules[v9] = function(script, require)
             group(self.input.Text:match("%S") and "results" or "suggested", results)
     
             if #self.entries == 0 then
-                text(self.list, { text = "No matching controls", textSize = 14, color = "muted" })
+                text(self.list, { text = "No matching controls", textSize = 14, color = "color.muted" })
             end
     
             creator.setTheme(self.list, window:getTheme())
@@ -2068,15 +2550,16 @@ Modules[v9] = function(script, require)
         end
     
         function search:setOpen(open)
-            if open == self.opened then
+            if window.destroyed or open == self.opened then
                 return
             end
     
             self.opened = open
-            if animation then
-                animation:Cancel()
-                animation = nil
+            if open and window.keyCapture then
+                window.keyCapture:cancelCapture()
             end
+    
+            cancelAnimations()
     
             self.panel.Interactable = open
             if open then
@@ -2093,7 +2576,31 @@ Modules[v9] = function(script, require)
     
             fade:capture()
             self.root.Visible = true
-            local motion = tween.play(fade.amount, { Value = open and 0 or 1 }, open and "show" or "hide")
+            local preset = open and "show" or "hide"
+    
+            if backdropBlur.instance then
+                local theme = window:getTheme()
+                local transparency = open and theme["search.backdropBlurTransparency"] or theme["search.hiddenTransparency"]
+    
+                if open then
+                    backdropBlur:setVisible(true)
+                end
+    
+                local blurMotion = tween.play(backdropBlur.instance, { Transparency = transparency }, preset)
+                blurAnimation = blurMotion
+                blurMotion.Completed:Once(function(state)
+                    if state == Enum.PlaybackState.Completed and blurAnimation == blurMotion then
+                        blurAnimation = nil
+                        if self.opened then
+                            backdropBlur.instance.Transparency = window:getTheme()["search.backdropBlurTransparency"]
+                        else
+                            backdropBlur:setVisible(false)
+                        end
+                    end
+                end)
+            end
+    
+            local motion = tween.play(fade.amount, { Value = open and 0 or 1 }, preset)
             animation = motion
             motion.Completed:Once(function(state)
                 if state == Enum.PlaybackState.Completed and animation == motion then
@@ -2125,10 +2632,7 @@ Modules[v9] = function(script, require)
         function search:destroy()
             self.opened = false
             creator.disconnect(self.rows)
-    
-            if animation then
-                animation:Cancel()
-            end
+            cancelAnimations()
         end
     
         addSignal(window, window.corner:GetPropertyChangedSignal("CornerRadius"), function()
@@ -2165,10 +2669,10 @@ Modules[v9] = function(script, require)
 end
 
 -- src\components\snapPreview
-local v10 = Instance.new('ModuleScript', v18)
-v10.Name = "snapPreview"
+local v11 = Instance.new('ModuleScript', v20)
+v11.Name = "snapPreview"
 
-Modules[v10] = function(script, require)
+Modules[v11] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     local snapLayout = require(script.Parent.Parent.modules.snapLayout)
     local tween = require(script.Parent.Parent.modules.tween)
@@ -2183,7 +2687,7 @@ Modules[v10] = function(script, require)
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
             Thickness = 1,
             Transparency = 0.5,
-            themeTag = { Color = "snapPreview" },
+            themeTag = { Color = "snap.preview" },
         })
     
         preview.root = new("Frame", {
@@ -2193,7 +2697,7 @@ Modules[v10] = function(script, require)
             Active = false,
             ZIndex = window.card.ZIndex + 1,
             Parent = window.gui,
-            themeTag = { BackgroundColor3 = "snapPreview" },
+            themeTag = { BackgroundColor3 = "snap.preview" },
         }, {
             corner,
             outline,
@@ -2274,107 +2778,39 @@ Modules[v10] = function(script, require)
 end
 
 -- src\components\splash
-local v11 = Instance.new('ModuleScript', v18)
-v11.Name = "splash"
+local v12 = Instance.new('ModuleScript', v20)
+v12.Name = "splash"
 
-Modules[v11] = function(script, require)
+Modules[v12] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
+    local createSplashLayout = require(script.Parent.splashLayout)
     
     local new = creator.new
-    local width, height = 800, 180
-    local radius = UDim.new(0, 20)
-    local font = Font.new("rbxasset://fonts/families/Michroma.json")
     
-    return function(window, parent, steps, onFinished)
-        local screen = new("ScreenGui", {
-            Name = "VineUISplash",
-            DisplayOrder = window.gui.DisplayOrder + 1,
-            ScreenInsets = window.gui.ScreenInsets,
-            Parent = parent,
-        })
-    
-        local scale = new("UIScale")
-        local card = new("Frame", {
-            Name = "Splash",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(width, height),
-            BackgroundColor3 = Color3.new(0, 0, 0),
-            BackgroundTransparency = 0,
-            Parent = screen,
-        }, {
-            scale,
-            new("UICorner", { CornerRadius = radius }),
-            new("UIStroke", { Color = Color3.fromRGB(54, 49, 65), Thickness = 1 }),
-            new("UIShadow", {
-                BlurRadius = UDim.new(0, 20),
-                Offset = UDim2.fromOffset(0, 5),
-                Transparency = 0.6,
-                ZIndex = -1,
-            }),
-        })
-    
-        if window.splashImage and window.splashImage ~= "" then
-            new("ImageLabel", {
-                Name = "Background",
-                Image = window.splashImage,
-                ImageTransparency = 0.2,
-                Size = UDim2.fromScale(1, 1),
-                ZIndex = 0,
-                Parent = card,
-            }, { new("UICorner", { CornerRadius = radius }) })
-        end
-    
-        local content = new("Frame", {
-            Name = "Content",
-            Size = UDim2.fromScale(1, 1),
-            Parent = card,
-        }, {
-            new("UIPadding", {
-                PaddingLeft = UDim.new(0, 30),
-                PaddingRight = UDim.new(0, 30),
-                PaddingTop = UDim.new(0, 30),
-                PaddingBottom = UDim.new(0, 30),
-            }),
-        })
-    
-        new("TextLabel", {
-            Name = "Edition",
-            Size = UDim2.fromScale(0.52, 1),
-            FontFace = font,
-            LineHeight = 0.8,
-            RichText = true,
-            Text = "<b>VineUI Library</b><br />Free Edition",
-            TextColor3 = Color3.new(1, 1, 1),
-            TextSize = 35,
-            TextTransparency = 0.2,
-            TextWrapped = true,
-            Parent = content,
-        })
-    
-        local status = new("TextLabel", {
-            Name = "LoadingStatus",
-            AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.fromScale(1, 0),
-            Size = UDim2.fromScale(0.46, 1),
-            FontFace = font,
-            Text = "",
-            TextColor3 = Color3.new(1, 1, 1),
-            TextSize = 16,
-            TextWrapped = true,
-            TextXAlignment = Enum.TextXAlignment.Right,
-            Parent = content,
-        })
-    
-        local function resize()
-            local viewport = screen.AbsoluteSize
-            if viewport.X > 0 and viewport.Y > 0 then
-                scale.Scale = math.min(1, viewport.X * 0.94 / width, viewport.Y * 0.88 / height)
-            end
-        end
-    
-        screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
-        resize()
+    return function(window, parent, config, onFinished)
+        local steps = config.loadSteps
+        local screen, status = createSplashLayout(parent, window.library, {
+            window = window,
+            name = "VineUISplash",
+            title = config.title,
+            theme = window:getTheme(),
+            displayOrder = window.gui.DisplayOrder + 1,
+            splashImage = window.splashImage,
+        }, function(content, font)
+            return new("TextLabel", {
+                Name = "LoadingStatus",
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.fromScale(1, 0),
+                Size = UDim2.fromScale(0.46, 1),
+                FontFace = font,
+                Text = "",
+                themeTag = { TextColor3 = "color.text" },
+                TextSize = 19,
+                TextWrapped = true,
+                TextXAlignment = Enum.TextXAlignment.Right,
+                Parent = content,
+            })
+        end)
     
         local currentStep
         local dots = { ".", "..", "...", ".." }
@@ -2430,11 +2866,125 @@ Modules[v11] = function(script, require)
     end
 end
 
--- src\components\statusBar
-local v12 = Instance.new('ModuleScript', v18)
-v12.Name = "statusBar"
+-- src\components\splashLayout
+local v13 = Instance.new('ModuleScript', v20)
+v13.Name = "splashLayout"
 
-Modules[v12] = function(script, require)
+Modules[v13] = function(script, require)
+    local creator = require(script.Parent.Parent.modules.creator)
+    local createBackgroundBlur = require(script.Parent.Parent.modules.backgroundBlur)
+    
+    local new = creator.new
+    local width, height = 800, 180
+    local radius = UDim.new(0, 20)
+    local font = Font.new("rbxasset://fonts/families/Michroma.json")
+    
+    return function(parent, library, config, buildContent)
+        local screen = new("ScreenGui", {
+            Name = config.name,
+            DisplayOrder = config.displayOrder,
+            ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+        })
+    
+        local wrapper = new("Frame", {
+            Name = "SplashWrapper",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(width, height),
+            Parent = screen,
+            themeTag = { BackgroundColor3 = "surface.splash" },
+        })
+    
+        local image = if config.splashImage == nil then "rbxassetid://77365083344324" else config.splashImage or ""
+        local background = new("ImageLabel", {
+            Name = "Background",
+            Image = image,
+            Size = UDim2.fromScale(1, 1),
+            ZIndex = 0,
+            Parent = wrapper,
+        }, { new("UICorner", { CornerRadius = radius }) })
+    
+        local scale = new("UIScale")
+        local blur = createBackgroundBlur(config.window, "Heavy", image == "" and "surface.transparency" or nil)
+        local transparent = image ~= "" or (not config.window and blur.instance)
+    
+        blur:setVisible(true)
+    
+        local card = new("Frame", {
+            Name = "Splash",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(width, height),
+            Parent = background,
+            themeTag = {
+                BackgroundColor3 = "surface.splash",
+                BackgroundTransparency = transparent and "surface.transparency" or 0,
+            },
+        }, {
+            new("UICorner", { CornerRadius = radius }),
+            blur.instance,
+            new("UIStroke", { Transparency = 0.85 }),
+            scale,
+            new("UIShadow", {
+                BlurRadius = UDim.new(0, 20),
+                Inset = true,
+                Transparency = 0.85,
+            }),
+        })
+    
+        local content = new("Frame", {
+            Name = "Content",
+            Size = UDim2.fromScale(1, 1),
+            Parent = card,
+        }, {
+            new("UIPadding", {
+                PaddingLeft = UDim.new(0, 30),
+                PaddingRight = UDim.new(0, 30),
+                PaddingTop = UDim.new(0, 30),
+                PaddingBottom = UDim.new(0, 30),
+            }),
+        })
+    
+        new("TextLabel", {
+            Name = "Edition",
+            Size = UDim2.fromScale(0.52, 1),
+            FontFace = font,
+            LineHeight = 0.8,
+            RichText = true,
+            Text = config.title or ("<b>VineUI %s</b>\nFree Edition"):format(library.version),
+            themeTag = { TextColor3 = "color.text" },
+            TextSize = 35,
+            TextTransparency = 0.2,
+            TextWrapped = true,
+            Parent = content,
+        })
+    
+        local control = buildContent(content, font)
+    
+        local function resize()
+            local viewport = screen.AbsoluteSize
+            if viewport.X > 0 and viewport.Y > 0 then
+                local factor = math.min(1, viewport.X * 0.94 / width, viewport.Y * 0.88 / height)
+                wrapper.Size = UDim2.fromOffset(width * factor, height * factor)
+                scale.Scale = factor
+            end
+        end
+    
+        blur:update()
+        creator.setTheme(screen, config.theme)
+        screen.Parent = parent
+        screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+        resize()
+    
+        return screen, control
+    end
+end
+
+-- src\components\statusBar
+local v14 = Instance.new('ModuleScript', v20)
+v14.Name = "statusBar"
+
+Modules[v14] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     local button = require(script.Parent.button)
     
@@ -2506,7 +3056,7 @@ Modules[v12] = function(script, require)
                 TextSize = 14,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 Parent = row,
-                themeTag = { TextColor3 = color or "muted" },
+                themeTag = { TextColor3 = color or "color.muted" },
             })
         end
     
@@ -2518,7 +3068,7 @@ Modules[v12] = function(script, require)
             Parent = row,
             BackgroundColor3 = states.idle,
         }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-        statusBar.message = field("Status", 0, 2, "text")
+        statusBar.message = field("Status", 0, 2, "color.text")
         new("UIFlexItem", { FlexMode = Enum.UIFlexMode.Grow, Parent = statusBar.message })
         statusBar.mode = field("WindowMode", 88, 3)
         statusBar.dimensions = field("Dimensions", 90, 4)
@@ -2547,7 +3097,7 @@ Modules[v12] = function(script, require)
             Parent = statusBar.theme,
         })
     
-        circle(6, UDim2.fromScale(0.5, 0.5), "glyph", statusBar.sun)
+        circle(6, UDim2.fromScale(0.5, 0.5), "color.glyph", statusBar.sun)
         for ray = 0, 7 do
             local angle = ray * math.pi / 4
             new("Frame", {
@@ -2557,7 +3107,7 @@ Modules[v12] = function(script, require)
                 Rotation = ray * 45,
                 BackgroundTransparency = 0,
                 Parent = statusBar.sun,
-                themeTag = { BackgroundColor3 = "glyph" },
+                themeTag = { BackgroundColor3 = "color.glyph" },
             }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         end
     
@@ -2583,7 +3133,7 @@ Modules[v12] = function(script, require)
                     Size = UDim2.fromScale((right - left) / 16, 0.5 / 16),
                     BackgroundTransparency = 0,
                     Parent = statusBar.moon,
-                    themeTag = { BackgroundColor3 = "glyph" },
+                    themeTag = { BackgroundColor3 = "color.glyph" },
                 })
             end
         end
@@ -2638,10 +3188,10 @@ Modules[v12] = function(script, require)
 end
 
 -- src\components\switch
-local v13 = Instance.new('ModuleScript', v18)
-v13.Name = "switch"
+local v15 = Instance.new('ModuleScript', v20)
+v15.Name = "switch"
 
-Modules[v13] = function(script, require)
+Modules[v15] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     local tween = require(script.Parent.Parent.modules.tween)
     
@@ -2658,14 +3208,14 @@ Modules[v13] = function(script, require)
             Parent = parent,
             Size = UDim2.fromOffset(width, height),
             BackgroundTransparency = 0,
-            themeTag = { BackgroundColor3 = "switchOff" },
+            themeTag = { BackgroundColor3 = "switch.off" },
         }, { radius })
         local fill = new("Frame", {
             Name = "OnTrack",
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
             Parent = switch.root,
-            themeTag = { BackgroundColor3 = "accent" },
+            themeTag = { BackgroundColor3 = "color.accent" },
         }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local thumb = new("Frame", {
             Name = "SwitchThumb",
@@ -2674,7 +3224,7 @@ Modules[v13] = function(script, require)
             BackgroundTransparency = 0,
             ZIndex = 2,
             Parent = switch.root,
-            themeTag = { BackgroundColor3 = "switchThumb" },
+            themeTag = { BackgroundColor3 = "switch.thumb" },
         }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     
         local fillTween, thumbTween, hoverTween
@@ -2760,12 +3310,13 @@ Modules[v13] = function(script, require)
 end
 
 -- src\components\tab
-local v14 = Instance.new('ModuleScript', v18)
-v14.Name = "tab"
+local v16 = Instance.new('ModuleScript', v20)
+v16.Name = "tab"
 
-Modules[v14] = function(script, require)
+Modules[v16] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     local elements = require(script.Parent.Parent.elements)
+    local bindScrollbar = require(script.Parent.Parent.modules.scrollbar)
     local tween = require(script.Parent.Parent.modules.tween)
     local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
     
@@ -2781,7 +3332,7 @@ Modules[v14] = function(script, require)
             values.owner = owner
             local context = tostring(values.flag or values.title or values.name or values.text or "control")
     
-            for _, name in { "onClick", "onChange" } do
+            for _, name in { "onClick", "onChange", "onPress" } do
                 local callback = values[name]
                 if type(callback) == "function" then
                     values[name] = function(...)
@@ -2813,6 +3364,7 @@ Modules[v14] = function(script, require)
             end
     
             element.flag = flag
+            element.save = config.save ~= false
             element.name = tostring(config.title or config.name or config.text or flag or element.root.Name)
             element.parent = self
             element.tab = owner.tab
@@ -2865,6 +3417,18 @@ Modules[v14] = function(script, require)
             local label = elements.label(parent, config)
             style(label.root)
             return label.label
+        end
+    
+        function container:addDivider(config)
+            local divider = elements.divider(parent, orderedConfig(self, config))
+            style(divider)
+            return divider
+        end
+    
+        function container:addParagraph(config)
+            local paragraph = elements.paragraph(parent, orderedConfig(self, config))
+            style(paragraph.root)
+            return paragraph
         end
     
         function container:addButton(config, legacyConfig)
@@ -2921,11 +3485,31 @@ Modules[v14] = function(script, require)
     
         function container:addSlider(flag, config)
             config, flag = options(self, flag, config)
+            if config.input == false and config.save == nil then
+                config.save = false
+            end
+    
             config.changed = config.onChange
             local slider = elements.slider(owner, parent, config)
             style(slider.root)
             register(self, flag, config, slider)
             return slider
+        end
+    
+        function container:addKeybind(flag, config)
+            config, flag = options(self, flag, config)
+            local keybind = elements.keybind(window, owner, parent, config)
+            style(keybind.root)
+            register(self, flag, config, keybind)
+            return keybind
+        end
+    
+        function container:addColorPicker(flag, config)
+            config, flag = options(self, flag, config)
+            local picker = elements.colorPicker(owner, parent, config)
+            style(picker.root)
+            register(self, flag, config, picker)
+            return picker
         end
     
         function container:addDropdown(flag, config)
@@ -2968,7 +3552,7 @@ Modules[v14] = function(script, require)
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
             ClipsDescendants = false,
             Parent = parent,
-            themeTag = { ScrollBarImageColor3 = "muted" },
+            themeTag = { ScrollBarImageColor3 = "color.muted" },
         }, {
             new("UIPadding", {
                 PaddingLeft = UDim.new(0, 24),
@@ -2978,9 +3562,11 @@ Modules[v14] = function(script, require)
             new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 10) }),
         })
     
+        bindScrollbar(root)
         local tab = controls(window, owner, root)
         owner.tab = tab
         tab.flags = owner.flags
+        tab.keybinds = {}
         tab.id = id
         tab.title = title
         tab.connections = owner.connections
@@ -3031,10 +3617,10 @@ Modules[v14] = function(script, require)
 end
 
 -- src\components\text
-local v15 = Instance.new('ModuleScript', v18)
-v15.Name = "text"
+local v17 = Instance.new('ModuleScript', v20)
+v17.Name = "text"
 
-Modules[v15] = function(script, require)
+Modules[v17] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     
     return function(parent, config)
@@ -3050,16 +3636,16 @@ Modules[v15] = function(script, require)
             LineHeight = config.lineHeight or 1,
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
-            themeTag = { TextColor3 = config.color or "text" },
+            themeTag = { TextColor3 = config.color or "color.text" },
         })
     end
 end
 
 -- src\components\textInput
-local v16 = Instance.new('ModuleScript', v18)
-v16.Name = "textInput"
+local v18 = Instance.new('ModuleScript', v20)
+v18.Name = "textInput"
 
-Modules[v16] = function(script, require)
+Modules[v18] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     local interaction = require(script.Parent.Parent.modules.interaction)
     local tween = require(script.Parent.Parent.modules.tween)
@@ -3071,7 +3657,7 @@ Modules[v16] = function(script, require)
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
             Transparency = 0.72,
             Thickness = 1,
-            themeTag = { Color = "focusRing" },
+            themeTag = { Color = "color.focusRing" },
         })
     
         local field = new("TextBox", {
@@ -3080,20 +3666,22 @@ Modules[v16] = function(script, require)
             LayoutOrder = config.order or 0,
             Text = config.value or "",
             PlaceholderText = config.placeholder or "",
+            FontFace = config.font,
             TextSize = config.textSize or 19,
             TextXAlignment = config.textXAlignment or Enum.TextXAlignment.Left,
             Size = config.size or UDim2.fromOffset(config.width or 245, 36),
             themeTag = {
-                BackgroundColor3 = "layer",
-                BackgroundTransparency = "inputTransparency",
-                TextColor3 = "text",
-                PlaceholderColor3 = "muted",
+                BackgroundColor3 = "color.layer",
+                BackgroundTransparency = "input.transparency",
+                TextColor3 = "color.text",
+                PlaceholderColor3 = "color.muted",
             },
         }, {
             new("UICorner", { CornerRadius = UDim.new(0, 10) }),
             new("UIPadding", {
                 PaddingLeft = UDim.new(0, 8),
                 PaddingRight = UDim.new(0, 8),
+                PaddingBottom = UDim.new(0, config.paddingBottom or 0),
             }),
             ring,
         })
@@ -3135,10 +3723,10 @@ Modules[v16] = function(script, require)
 end
 
 -- src\components\window
-local v17 = Instance.new('ModuleScript', v18)
-v17.Name = "window"
+local v19 = Instance.new('ModuleScript', v20)
+v19.Name = "window"
 
-Modules[v17] = function(script, require)
+Modules[v19] = function(script, require)
     local runService = game:GetService("RunService")
     local userInputService = game:GetService("UserInputService")
     
@@ -3155,6 +3743,7 @@ Modules[v17] = function(script, require)
     local createNotifications = require(script.Parent.notification)
     local createSearch = require(script.Parent.search)
     local createSplash = require(script.Parent.splash)
+    local createBackgroundBlur = require(script.Parent.Parent.modules.backgroundBlur)
     local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
     
     local new = creator.new
@@ -3166,10 +3755,20 @@ Modules[v17] = function(script, require)
     local desktopSize = Vector2.new(860, 480 + dragHandleHeight + statusBarHeight)
     
     return function(parent, config, library)
-        local loadSteps = config.loadSteps
-        if loadSteps ~= nil then
-            assert(type(loadSteps) == "table", "loadSteps must be an array of { label, callback } steps")
-            for _, step in ipairs(loadSteps) do
+        local splashScreen = config.splashScreen
+        if splashScreen == nil and config.loadSteps ~= nil then
+            splashScreen = { loadSteps = config.loadSteps }
+        end
+    
+        if splashScreen ~= nil then
+            assert(type(splashScreen) == "table", "splashScreen must be a table")
+            assert(splashScreen.title == nil or type(splashScreen.title) == "string", "splashScreen.title must be a string")
+            assert(
+                type(splashScreen.loadSteps) == "table",
+                "splashScreen.loadSteps must be an array of { label, callback } steps"
+            )
+    
+            for _, step in ipairs(splashScreen.loadSteps) do
                 assert(
                     type(step) == "table" and type(step[1]) == "string" and (step[2] == nil or type(step[2]) == "function"),
                     "Invalid VineUI load step"
@@ -3185,12 +3784,12 @@ Modules[v17] = function(script, require)
             tabs = {},
             tabOrder = {},
             themeName = themes.default,
+            blurEnabled = config.blur ~= false,
+            blurEffects = {},
             dragOffset = Vector2.zero,
             requestedSize = config.size,
-            splashImage = if config.splashImage == nil then "rbxassetid://77365083344324" else config.splashImage,
-            notificationImage = if config.notificationImage == nil
-                then "rbxassetid://125154930226274"
-                else config.notificationImage,
+            splashImage = config.splashImage,
+            notificationImage = config.notificationImage,
             IsSnapped = false,
             destroyed = false,
             visible = false,
@@ -3204,6 +3803,7 @@ Modules[v17] = function(script, require)
         })
     
         window.themeChanged = new("BindableEvent", { Name = "ThemeChanged", Parent = window.gui })
+        window.preferencesChanged = new("BindableEvent", { Name = "PreferencesChanged", Parent = window.gui })
         window.scale = new("UIScale")
         local motionScale = new("UIScale", { Scale = 0.965 })
         window.corner = new("UICorner", { CornerRadius = UDim.new(0, 23) })
@@ -3216,6 +3816,7 @@ Modules[v17] = function(script, require)
             Parent = window.gui,
         })
     
+        local blur = createBackgroundBlur(window, "Heavy", "surface.transparency")
         window.surface = new("Frame", {
             Name = "CardSurface",
             AnchorPoint = Vector2.new(0.5, 0.5),
@@ -3223,18 +3824,26 @@ Modules[v17] = function(script, require)
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 0,
             Parent = window.card,
-            themeTag = { BackgroundColor3 = "surface", BackgroundTransparency = "surfaceTransparency" },
+            themeTag = {
+                BackgroundColor3 = "surface.window",
+            },
         }, {
             motionScale,
+            blur.instance,
             window.corner,
-            new("UIStroke", { Thickness = 1, Transparency = 0.38, themeTag = { Color = "stroke" } }),
+            new("UIStroke", { Thickness = 1, Transparency = 0.38, themeTag = { Color = "color.stroke" } }),
+            new("UIShadow", {
+                BlurRadius = UDim.new(0, 20),
+                Inset = true,
+                themeTag = { Enabled = "surface.insetEnabled", Transparency = "surface.insetTransparency" },
+            }),
             new("UIShadow", {
                 BlurRadius = UDim.new(0, 32),
                 Offset = UDim2.fromOffset(0, 14),
                 Spread = UDim2.fromOffset(8, 6),
                 ZIndex = -1,
                 Transparency = 0.8,
-                themeTag = { Color = "shadow" },
+                themeTag = { Color = "color.shadow" },
             }),
         })
     
@@ -3242,8 +3851,8 @@ Modules[v17] = function(script, require)
         local fade = createVisibilityFade(window, window.surface, function(amount)
             motionScale.Scale = 1 - amount * 0.035
         end, window.search.root)
-        local visibilityAnimation
-        local splash
+        local startupGui
+        local destroyCallbacks = {}
         local hintGui, hintStack, restoreHint
     
         window.snapPreview = createSnapPreview(window)
@@ -3377,6 +3986,7 @@ Modules[v17] = function(script, require)
             self.dragOffset = position + size / 2 - self.gui.AbsoluteSize / 2
             self.statusBar:setMode(nil)
             setBounds(UDim2.fromOffset(position.X, position.Y), UDim2.fromOffset(size.X, size.Y), true)
+            self.preferencesChanged:Fire()
         end
     
         function window:setSize(size)
@@ -3392,12 +4002,15 @@ Modules[v17] = function(script, require)
             self.requestedSize = size
             self.statusBar:setMode(nil)
             self:updateLayout(true)
+            self.preferencesChanged:Fire()
             return true
         end
     
         function window:setResizable(enabled)
             if not self.destroyed then
-                self.resizeController:setEnabled(enabled)
+                self.resizable = enabled == true
+                self.resizeController:setEnabled(self.resizable)
+                self.preferencesChanged:Fire()
             end
         end
     
@@ -3481,6 +4094,7 @@ Modules[v17] = function(script, require)
             self.snapEdge = edge
             self.statusBar:setMode(edge)
             setBounds(region.position, region.size, true)
+            self.preferencesChanged:Fire()
             return true
         end
     
@@ -3509,6 +4123,7 @@ Modules[v17] = function(script, require)
     
             self.statusBar:setMode(self.snapEdge)
             setBounds(previous.position, previous.size, true)
+            self.preferencesChanged:Fire()
             return true
         end
     
@@ -3536,10 +4151,15 @@ Modules[v17] = function(script, require)
             self.dragOffset = measure(floating.position, viewport) + size / 2 - viewport / 2
             self.statusBar:setMode(nil)
             setBounds(floating.position, floating.size, true)
+            self.preferencesChanged:Fire()
         end
     
         function window:getTheme()
-            return themes[self.themeName]
+            if not self.activeTheme then
+                self.activeTheme = creator.resolveTheme(themes[self.themeName])
+            end
+    
+            return self.activeTheme
         end
     
         function window:onThemeChanged(callback)
@@ -3548,15 +4168,83 @@ Modules[v17] = function(script, require)
             end)
         end
     
-        function window:setTheme(name)
-            if self.destroyed or (name ~= "dark" and name ~= "light") then
+        function window:onDestroy(callback)
+            assert(type(callback) == "function", "Expected a destroy callback")
+            destroyCallbacks[callback] = true
+            return function()
+                destroyCallbacks[callback] = nil
+            end
+        end
+    
+        local function updateBlur()
+            for effect in window.blurEffects do
+                effect:update()
+            end
+        end
+    
+        function window:setBlur(enabled)
+            if self.destroyed or type(enabled) ~= "boolean" then
                 return false
             end
     
-            local changed = self.themeName ~= name
-            self.themeName = name
+            if self.blurEnabled ~= enabled then
+                self.blurEnabled = enabled
+                updateBlur()
+                self.preferencesChanged:Fire()
+            end
+    
+            return true
+        end
+    
+        function window:setTheme(value)
+            if self.destroyed then
+                return false
+            end
+    
+            local changed = false
+            if type(value) == "table" then
+                local current = self:getTheme()
+                local merged = table.clone(current)
+    
+                for key, override in value do
+                    local original = current[key]
+                    if type(override) == "string" then
+                        override = creator.get(merged, override)
+                    end
+    
+                    if original == nil or typeof(override) ~= typeof(original) or override == original then
+                        continue
+                    end
+    
+                    if type(override) == "number" and not (override >= 0 and override <= 1) then
+                        continue
+                    end
+    
+                    merged[key] = override
+                    changed = true
+                end
+    
+                if changed then
+                    self.activeTheme = merged
+                    self.customTheme = merged
+                end
+            elseif value == "dark" or value == "light" then
+                changed = self.themeName ~= value or self.customTheme ~= nil
+                self.themeName = value
+                self.customTheme = nil
+                self.activeTheme = creator.resolveTheme(themes[value])
+            else
+                return false
+            end
+    
             local theme = self:getTheme()
+            updateBlur()
             creator.setTheme(self.gui, theme, changed and self.themeApplied)
+            self.search:applyTheme(theme)
+    
+            if startupGui then
+                creator.setTheme(startupGui, theme, changed)
+            end
     
             if hintGui then
                 creator.setTheme(hintGui, theme, changed and self.themeApplied)
@@ -3564,10 +4252,11 @@ Modules[v17] = function(script, require)
     
             self.themeApplied = true
             self.header:update(theme, self.selectedTab)
-            self.statusBar:setTheme(name)
+            self.statusBar:setTheme(self.themeName)
     
             if changed then
-                self.themeChanged:Fire(name)
+                self.themeChanged:Fire(self.themeName, theme)
+                self.preferencesChanged:Fire()
             end
     
             return true
@@ -3648,7 +4337,7 @@ Modules[v17] = function(script, require)
                 local flash = new("UIStroke", {
                     Name = "SearchHighlight",
                     ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                    Color = self:getTheme().accent,
+                    Color = self:getTheme()["color.accent"],
                     Thickness = 2,
                     Parent = option.root,
                 })
@@ -3734,6 +4423,10 @@ Modules[v17] = function(script, require)
             local animate = self.visible and self.gui.Enabled and not fade.active
             local previous = self.tabs[self.selectedTab]
     
+            if self.keyCapture then
+                self.keyCapture:cancelCapture()
+            end
+    
             if previous then
                 previous:setPageVisible(false, animate)
             end
@@ -3741,6 +4434,7 @@ Modules[v17] = function(script, require)
             self.selectedTab = id
             tab:setPageVisible(true, animate)
             self.header:update(self:getTheme(), id)
+            self.preferencesChanged:Fire()
             return true
         end
     
@@ -3748,6 +4442,10 @@ Modules[v17] = function(script, require)
             local tab = self.tabs[id]
             if self.destroyed or not tab then
                 return false
+            end
+    
+            if self.keyCapture and self.keyCapture.tab == tab then
+                self.keyCapture:cancelCapture()
             end
     
             tab:cancelPageTransition()
@@ -3834,11 +4532,12 @@ Modules[v17] = function(script, require)
             end
     
             self.visible = visible
-            if visibilityAnimation then
-                visibilityAnimation:Cancel()
-            end
     
             if not visible then
+                if self.keyCapture then
+                    self.keyCapture:cancelCapture()
+                end
+    
                 self.search:setOpen(false)
                 self.resizeController:stop()
                 self.cancelDrag()
@@ -3864,22 +4563,17 @@ Modules[v17] = function(script, require)
                 self.gui.Enabled = true
             end
     
-            local motion = tween.play(fade.amount, { Value = visible and 0 or 1 }, visible and "show" or "hide")
-            visibilityAnimation = motion
-            motion.Completed:Once(function(state)
-                if state == Enum.PlaybackState.Completed and visibilityAnimation == motion then
-                    visibilityAnimation = nil
-                    if not self.visible then
-                        self.gui.Enabled = false
-                    end
-    
-                    fade:reset()
+            local motion = fade:play(visible, blur, function()
+                if not self.visible then
+                    self.gui.Enabled = false
                 end
+    
+                fade:reset()
             end)
     
             if visible then
                 task.defer(function()
-                    if not self.destroyed and visibilityAnimation == motion then
+                    if not self.destroyed and fade.animation == motion then
                         fade:capture()
                     end
                 end)
@@ -3892,19 +4586,23 @@ Modules[v17] = function(script, require)
             end
     
             window.destroyed = true
-            if splash then
-                splash:Destroy()
-                splash = nil
+            for callback in table.clone(destroyCallbacks) do
+                library:safeCallback("window.onDestroy", callback)
+            end
+    
+            table.clear(destroyCallbacks)
+            if startupGui then
+                startupGui:Destroy()
+                startupGui = nil
             end
     
             if window.snapAnimation then
                 window.snapAnimation:Cancel()
             end
     
-            if visibilityAnimation then
-                visibilityAnimation:Cancel()
-            end
+            fade:cancel()
     
+            table.clear(window.blurEffects)
             creator.disconnect(window)
             window.header:disconnect()
             window.notifications:destroy()
@@ -3975,6 +4673,17 @@ Modules[v17] = function(script, require)
     
         addSignal(window, userInputService.InputBegan, function(input, processed)
             local key = input.KeyCode
+            if window.keyCapture and input.UserInputType == Enum.UserInputType.Keyboard then
+                pendingMinimize = false
+                if key == keyCodes.Escape then
+                    window.keyCapture:cancelCapture()
+                elseif key ~= keyCodes.None then
+                    window.keyCapture:setValue(key == keyCodes.Backspace and keyCodes.None or key)
+                end
+    
+                return
+            end
+    
             if
                 window.searchKey
                 and key == window.searchKey
@@ -3999,6 +4708,27 @@ Modules[v17] = function(script, require)
                 else
                     window:setVisibility(not window.visible or not window.gui.Enabled)
                 end
+    
+                return
+            end
+    
+            if
+                processed
+                or key == keyCodes.None
+                or not window.visible
+                or not window.gui.Enabled
+                or window.search.opened
+                or userInputService:GetFocusedTextBox()
+            then
+                return
+            end
+    
+            for _, tab in window.tabs do
+                for _, bind in tab.keybinds do
+                    if bind.value == key and bind.onPress then
+                        bind.onPress(key)
+                    end
+                end
             end
         end)
     
@@ -4011,9 +4741,16 @@ Modules[v17] = function(script, require)
     
         addSignal(window, userInputService.WindowFocusReleased, function()
             pendingMinimize = false
+            if window.keyCapture then
+                window.keyCapture:cancelCapture()
+            end
         end)
     
         addSignal(window, window.gui:GetPropertyChangedSignal("Enabled"), function()
+            if not window.gui.Enabled and window.keyCapture then
+                window.keyCapture:cancelCapture()
+            end
+    
             if not window.gui.Enabled and window.search.opened then
                 window.search:setOpen(false)
             end
@@ -4033,10 +4770,10 @@ Modules[v17] = function(script, require)
         window.gui.Parent = parent
         window:updateLayout()
     
-        if loadSteps and #loadSteps > 0 then
+        if splashScreen and #splashScreen.loadSteps > 0 then
             window.loading = true
-            splash = createSplash(window, parent, loadSteps, function(success)
-                splash = nil
+            startupGui = createSplash(window, parent, splashScreen, function(success)
+                startupGui = nil
                 window.loading = false
                 window.loadFailed = not success
     
@@ -4053,14 +4790,14 @@ Modules[v17] = function(script, require)
 end
 
 -- Folder: elements
-local v31 = Instance.new("ModuleScript", VineUI)
-v31.Name = "elements"
+local v37 = Instance.new("ModuleScript", VineUI)
+v37.Name = "elements"
 
 -- src\elements\barChart
-local v19 = Instance.new('ModuleScript', v31)
-v19.Name = "barChart"
+local v21 = Instance.new('ModuleScript', v37)
+v21.Name = "barChart"
 
-Modules[v19] = function(script, require)
+Modules[v21] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     local card = require(script.Parent.card)
     local text = require(script.Parent.Parent.components.text)
@@ -4075,7 +4812,7 @@ Modules[v19] = function(script, require)
         end
     
         if config.description then
-            text(root, { text = config.description, textSize = 13, color = "muted", order = 2 })
+            text(root, { text = config.description, textSize = 13, color = "color.muted", order = 2 })
         end
     
         local plotHeight = config.height or 136
@@ -4099,7 +4836,7 @@ Modules[v19] = function(script, require)
                 Position = UDim2.fromScale(0, index / 3),
                 BackgroundTransparency = 0.3,
                 Parent = baseline,
-                themeTag = { BackgroundColor3 = "stroke" },
+                themeTag = { BackgroundColor3 = "color.stroke" },
             })
         end
     
@@ -4141,7 +4878,7 @@ Modules[v19] = function(script, require)
                     Visible = point.value > 0,
                     BackgroundTransparency = point.highlight and 0.08 or 0.58,
                     Parent = mark,
-                    themeTag = { BackgroundColor3 = "accent" },
+                    themeTag = { BackgroundColor3 = "color.accent" },
                 }, {
                     new("UICorner", { CornerRadius = UDim.new(0, 4) }),
                     new("UISizeConstraint", { MaxSize = Vector2.new(48, 1000) }),
@@ -4156,7 +4893,7 @@ Modules[v19] = function(script, require)
                     Position = UDim2.new(0, 0, 1, -17),
                     Size = UDim2.new(1, 0, 0, 17),
                     Parent = mark,
-                    themeTag = { TextColor3 = "muted" },
+                    themeTag = { TextColor3 = "color.muted" },
                 })
     
                 table.insert(marks, mark)
@@ -4170,10 +4907,10 @@ Modules[v19] = function(script, require)
 end
 
 -- src\elements\button
-local v20 = Instance.new('ModuleScript', v31)
-v20.Name = "button"
+local v22 = Instance.new('ModuleScript', v37)
+v22.Name = "button"
 
-Modules[v20] = function(script, require)
+Modules[v22] = function(script, require)
     local field = require(script.Parent.Parent.components.field)
     local button = require(script.Parent.Parent.components.button)
     local metrics = require(script.Parent.Parent.modules.controlMetrics)
@@ -4208,10 +4945,10 @@ Modules[v20] = function(script, require)
 end
 
 -- src\elements\card
-local v21 = Instance.new('ModuleScript', v31)
-v21.Name = "card"
+local v23 = Instance.new('ModuleScript', v37)
+v23.Name = "card"
 
-Modules[v21] = function(script, require)
+Modules[v23] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     local interaction = require(script.Parent.Parent.modules.interaction)
     local tween = require(script.Parent.Parent.modules.tween)
@@ -4224,7 +4961,7 @@ Modules[v21] = function(script, require)
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
             Thickness = 1,
             Transparency = 1,
-            themeTag = { Color = "focusRing" },
+            themeTag = { Color = "color.focusRing" },
         })
     
         local card = new("Frame", {
@@ -4235,8 +4972,8 @@ Modules[v21] = function(script, require)
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 0,
             themeTag = {
-                BackgroundColor3 = config.tone or "layer",
-                BackgroundTransparency = not config.plain and "cardTransparency" or nil,
+                BackgroundColor3 = config.tone or "color.layer",
+                BackgroundTransparency = not config.plain and "card.transparency" or nil,
             },
         }, {
             new("UICorner", { CornerRadius = UDim.new(0, 12) }),
@@ -4246,7 +4983,7 @@ Modules[v21] = function(script, require)
                 Offset = UDim2.fromOffset(0, 3),
                 ZIndex = -1,
                 Transparency = 0.8,
-                themeTag = { Color = "shadow", Transparency = "cardShadowTransparency" },
+                themeTag = { Color = "color.shadow", Transparency = "card.shadowTransparency" },
             }),
             new("UIPadding", {
                 PaddingTop = UDim.new(0, padding),
@@ -4279,11 +5016,278 @@ Modules[v21] = function(script, require)
     end
 end
 
--- src\elements\columns
-local v22 = Instance.new('ModuleScript', v31)
-v22.Name = "columns"
+-- src\elements\colorPicker
+local v24 = Instance.new('ModuleScript', v37)
+v24.Name = "colorPicker"
 
-Modules[v22] = function(script, require)
+Modules[v24] = function(script, require)
+    local userInputService = game:GetService("UserInputService")
+    
+    local creator = require(script.Parent.Parent.modules.creator)
+    local field = require(script.Parent.Parent.components.field)
+    local button = require(script.Parent.Parent.components.button)
+    local textInput = require(script.Parent.Parent.components.textInput)
+    local tween = require(script.Parent.Parent.modules.tween)
+    local metrics = require(script.Parent.Parent.modules.controlMetrics)
+    
+    local new = creator.new
+    local addSignal = creator.addSignal
+    local white = Color3.new(1, 1, 1)
+    local buttonSize = metrics.height
+    local accessoryGap = 8
+    local paletteHeight = 110
+    local stripHeight = 16
+    local gap = 5
+    local rainbow = {}
+    
+    for index = 0, 6 do
+        local hue = index / 6
+        table.insert(rainbow, ColorSequenceKeypoint.new(hue, Color3.fromHSV(hue, 1, 1)))
+    end
+    
+    return function(owner, parent, config)
+        local width = math.max(config.width or metrics.width, buttonSize + accessoryGap + 72)
+        local frame = field(parent, {
+            name = config.name,
+            order = config.order,
+            title = config.title or config.name or "Color picker",
+            description = config.description,
+            accessoryWidth = width,
+            accessoryHeight = buttonSize,
+            accessoryGap = accessoryGap,
+            body = true,
+            bodyAlignment = Enum.HorizontalAlignment.Right,
+        })
+    
+        local picker = { root = frame.root, open = false }
+        local drag, area
+        local hue, saturation, brightness = 0, 0, 1
+    
+        frame.body.Visible = false
+        local viewport = new("Frame", {
+            Name = "ColorViewport",
+            Size = UDim2.fromOffset(width, 0),
+            ClipsDescendants = true,
+            Parent = frame.body,
+        }, {
+            new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, gap) }),
+        })
+    
+        local animation
+        function picker:setOpen(open)
+            if self.open == open then
+                return
+            end
+    
+            self.open = open
+            drag = nil
+    
+            if animation then
+                animation:Cancel()
+            end
+    
+            frame.body.Visible = true
+            viewport.Interactable = open
+            local height = open and paletteHeight + gap + stripHeight or 0
+            local motion = tween.play(viewport, { Size = UDim2.fromOffset(width, height) }, "resize")
+    
+            animation = motion
+            if not open then
+                motion.Completed:Once(function(state)
+                    if state == Enum.PlaybackState.Completed and animation == motion and not self.open then
+                        frame.body.Visible = false
+                    end
+                end)
+            end
+        end
+    
+        picker.input = textInput(frame.accessory, {
+            owner = owner,
+            name = "Hex",
+            order = 1,
+            size = UDim2.fromOffset(width - buttonSize - accessoryGap, buttonSize),
+            textSize = metrics.textSize,
+        })
+    
+        picker.button = button(owner, frame.accessory, {
+            name = "Color",
+            text = "",
+            order = 2,
+            size = UDim2.fromOffset(buttonSize, buttonSize),
+            cornerRadius = UDim.new(0, 10),
+            style = "outline",
+            activate = function()
+                picker:setOpen(not picker.open)
+            end,
+        })
+    
+        local swatch = new("Frame", {
+            Name = "Swatch",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 0,
+            Parent = picker.button,
+        }, { new("UICorner", { CornerRadius = UDim.new(0, 10) }) })
+    
+        local function makeArea(name, order, height, gradient)
+            local target = new("Frame", {
+                Name = name,
+                LayoutOrder = order,
+                Active = true,
+                Size = UDim2.fromOffset(width, height),
+                BackgroundTransparency = 0,
+                BackgroundColor3 = white,
+                Parent = viewport,
+            }, { gradient, new("UICorner", { CornerRadius = UDim.new(0, 6) }) })
+    
+            local marker = new("Frame", {
+                Name = "Marker",
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Size = UDim2.fromOffset(10, 10),
+                ZIndex = 3,
+                Parent = target,
+            }, {
+                new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                new("UIStroke", { Thickness = 2, Color = white }),
+            })
+    
+            return target, marker
+        end
+    
+        local gradient = new("UIGradient")
+        local palette, point = makeArea("SaturationValue", 1, paletteHeight, gradient)
+    
+        new("Frame", {
+            Name = "Shade",
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BackgroundTransparency = 0,
+            Size = UDim2.fromScale(1, 1),
+            Parent = palette,
+        }, {
+            new("UICorner", { CornerRadius = UDim.new(0, 6) }),
+            new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0) }),
+        })
+    
+        local strip, cursor = makeArea("Hue", 2, stripHeight, new("UIGradient", { Color = ColorSequence.new(rainbow) }))
+    
+        local function update(color, notify)
+            local changed = picker.value ~= color
+            picker.value = color
+            swatch.BackgroundColor3 = color
+            gradient.Color = ColorSequence.new(white, Color3.fromHSV(hue, 1, 1))
+            point.Position = UDim2.fromScale(saturation, 1 - brightness)
+            cursor.Position = UDim2.fromScale(hue, 0.5)
+            picker.input.Text = "#" .. color:ToHex():upper()
+    
+            if changed and notify ~= false and config.onChange then
+                config.onChange(color)
+            end
+        end
+    
+        function picker:setValue(value, notify)
+            if type(value) == "string" then
+                local hex = value:match("^#?(%x%x%x%x%x%x)$")
+                if not hex then
+                    return false
+                end
+    
+                value = Color3.fromHex(hex)
+            end
+    
+            if typeof(value) ~= "Color3" then
+                return false
+            end
+    
+            if not drag then
+                local h, s, v = value:ToHSV()
+                hue = s > 0 and h or hue
+                saturation, brightness = s, v
+            end
+    
+            update(value, notify)
+            return true
+        end
+    
+        addSignal(owner, picker.input.FocusLost, function()
+            if not picker:setValue(picker.input.Text) then
+                picker.input.Text = "#" .. picker.value:ToHex():upper()
+            end
+        end)
+    
+        local function move(position)
+            local size = area.AbsoluteSize
+            if size.X <= 0 or size.Y <= 0 then
+                return
+            end
+    
+            local x = math.clamp((position.X - area.AbsolutePosition.X) / size.X, 0, 1)
+            if area == strip then
+                hue = x
+            else
+                saturation = x
+                brightness = 1 - math.clamp((position.Y - area.AbsolutePosition.Y) / size.Y, 0, 1)
+            end
+    
+            picker:setValue(Color3.fromHSV(hue, saturation, brightness))
+        end
+    
+        for _, target in { palette, strip } do
+            addSignal(owner, target.InputBegan, function(input)
+                local kind = input.UserInputType
+                if
+                    picker.open
+                    and not drag
+                    and (kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch)
+                then
+                    drag, area = input, target
+                    move(input.Position)
+                end
+            end)
+        end
+    
+        addSignal(owner, userInputService.InputChanged, function(input)
+            if
+                drag
+                and (
+                    input == drag
+                    or (
+                        drag.UserInputType == Enum.UserInputType.MouseButton1
+                        and input.UserInputType == Enum.UserInputType.MouseMovement
+                    )
+                )
+            then
+                move(input.Position)
+            end
+        end)
+    
+        addSignal(owner, userInputService.InputEnded, function(input)
+            if
+                drag
+                and (
+                    input == drag
+                    or (drag.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == drag.UserInputType)
+                )
+            then
+                drag = nil
+            end
+        end)
+    
+        addSignal(owner, userInputService.WindowFocusReleased, function()
+            drag = nil
+        end)
+    
+        if not picker:setValue(config.value or white, false) then
+            picker:setValue(white, false)
+        end
+    
+        return picker
+    end
+end
+
+-- src\elements\columns
+local v25 = Instance.new('ModuleScript', v37)
+v25.Name = "columns"
+
+Modules[v25] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     
     local new = creator.new
@@ -4363,10 +5367,10 @@ Modules[v22] = function(script, require)
 end
 
 -- src\elements\dataTable
-local v23 = Instance.new('ModuleScript', v31)
-v23.Name = "dataTable"
+local v26 = Instance.new('ModuleScript', v37)
+v26.Name = "dataTable"
 
-Modules[v23] = function(script, require)
+Modules[v26] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     local card = require(script.Parent.card)
     local text = require(script.Parent.Parent.components.text)
@@ -4404,8 +5408,8 @@ Modules[v23] = function(script, require)
                 BackgroundTransparency = heading and 1 or 0,
                 Parent = body,
                 themeTag = {
-                    BackgroundColor3 = "layer",
-                    BackgroundTransparency = not heading and "fieldTransparency" or nil,
+                    BackgroundColor3 = "color.layer",
+                    BackgroundTransparency = not heading and "field.transparency" or nil,
                 },
             }, { new("UICorner", { CornerRadius = UDim.new(0, 6) }) })
             local x = 0
@@ -4420,7 +5424,7 @@ Modules[v23] = function(script, require)
                     Position = UDim2.new(x, 7, 0, 0),
                     Size = UDim2.new(fraction, -14, 1, 0),
                     Parent = row,
-                    themeTag = { TextColor3 = heading and "muted" or "text" },
+                    themeTag = { TextColor3 = heading and "color.muted" or "color.text" },
                 })
     
                 x += fraction
@@ -4450,11 +5454,29 @@ Modules[v23] = function(script, require)
     end
 end
 
--- src\elements\dropdown
-local v24 = Instance.new('ModuleScript', v31)
-v24.Name = "dropdown"
+-- src\elements\divider
+local v27 = Instance.new('ModuleScript', v37)
+v27.Name = "divider"
 
-Modules[v24] = function(script, require)
+Modules[v27] = function(script, require)
+    local creator = require(script.Parent.Parent.modules.creator)
+    
+    return function(parent, config)
+        return creator.new("Frame", {
+            Name = config.name or "Divider",
+            LayoutOrder = config.order,
+            Size = UDim2.new(1, 0, 0, 1),
+            Parent = parent,
+            themeTag = { BackgroundColor3 = "color.stroke" },
+        })
+    end
+end
+
+-- src\elements\dropdown
+local v28 = Instance.new('ModuleScript', v37)
+v28.Name = "dropdown"
+
+Modules[v28] = function(script, require)
     local field = require(script.Parent.Parent.components.field)
     local dropdownControl = require(script.Parent.Parent.components.dropdownControl)
     local metrics = require(script.Parent.Parent.modules.controlMetrics)
@@ -4479,7 +5501,7 @@ end
 
 -- src\elements\init
 
-Modules[v31] = function(script, require)
+Modules[v37] = function(script, require)
     local inputBox = require(script.input)
     
     return {
@@ -4489,20 +5511,24 @@ Modules[v31] = function(script, require)
         metric = require(script.metric),
         button = require(script.button),
         card = require(script.card),
+        colorPicker = require(script.colorPicker),
+        divider = require(script.divider),
         dropdown = require(script.dropdown),
         input = inputBox,
         inputBox = inputBox,
+        keybind = require(script.keybind),
         label = require(script.label),
+        paragraph = require(script.paragraph),
         slider = require(script.slider),
         toggle = require(script.toggle),
     }
 end
 
 -- src\elements\input
-local v26 = Instance.new('ModuleScript', v31)
-v26.Name = "input"
+local v30 = Instance.new('ModuleScript', v37)
+v30.Name = "input"
 
-Modules[v26] = function(script, require)
+Modules[v30] = function(script, require)
     local creator = require(script.Parent.Parent.modules.creator)
     local field = require(script.Parent.Parent.components.field)
     local textInput = require(script.Parent.Parent.components.textInput)
@@ -4544,11 +5570,98 @@ Modules[v26] = function(script, require)
     end
 end
 
--- src\elements\label
-local v27 = Instance.new('ModuleScript', v31)
-v27.Name = "label"
+-- src\elements\keybind
+local v31 = Instance.new('ModuleScript', v37)
+v31.Name = "keybind"
 
-Modules[v27] = function(script, require)
+Modules[v31] = function(script, require)
+    local field = require(script.Parent.Parent.components.field)
+    local button = require(script.Parent.Parent.components.button)
+    local metrics = require(script.Parent.Parent.modules.controlMetrics)
+    
+    local keys = {}
+    for _, key in Enum.KeyCode:GetEnumItems() do
+        keys[key.Name] = key
+    end
+    
+    return function(window, owner, parent, config)
+        local width = config.width or metrics.width
+        local frame = field(parent, {
+            name = config.name,
+            order = config.order,
+            title = config.title or config.name or "Keybind",
+            description = config.description,
+            accessoryWidth = width,
+            accessoryHeight = metrics.height,
+        })
+    
+        local control = { root = frame.root, onPress = config.onPress }
+        local function refresh()
+            control.button.Text = control.value == Enum.KeyCode.None and "Unbound" or control.value.Name
+        end
+    
+        function control:cancelCapture()
+            if window.keyCapture == self then
+                window.keyCapture = nil
+                refresh()
+            end
+        end
+    
+        function control:setValue(value, notify)
+            if type(value) == "string" then
+                value = keys[value]
+            end
+    
+            if typeof(value) ~= "EnumItem" or value.EnumType ~= Enum.KeyCode then
+                return false
+            end
+    
+            self:cancelCapture()
+            local changed = self.value ~= value
+            self.value = value
+            refresh()
+    
+            if changed and notify ~= false and config.onChange then
+                config.onChange(value)
+            end
+    
+            return true
+        end
+    
+        control.button = button(owner, frame.accessory, {
+            name = "Keybind",
+            text = "",
+            size = UDim2.fromOffset(width, metrics.height),
+            style = "outline",
+            activate = function()
+                if window.keyCapture then
+                    local previous = window.keyCapture
+                    previous:cancelCapture()
+    
+                    if previous == control then
+                        return
+                    end
+                end
+    
+                window.keyCapture = control
+                control.button.Text = "Press a key..."
+            end,
+        })
+    
+        if not control:setValue(config.value or Enum.KeyCode.None, false) then
+            control:setValue(Enum.KeyCode.None, false)
+        end
+    
+        table.insert(owner.tab.keybinds, control)
+        return control
+    end
+end
+
+-- src\elements\label
+local v32 = Instance.new('ModuleScript', v37)
+v32.Name = "label"
+
+Modules[v32] = function(script, require)
     local field = require(script.Parent.Parent.components.field)
     
     return function(parent, config)
@@ -4569,16 +5682,16 @@ Modules[v27] = function(script, require)
 end
 
 -- src\elements\metric
-local v28 = Instance.new('ModuleScript', v31)
-v28.Name = "metric"
+local v33 = Instance.new('ModuleScript', v37)
+v33.Name = "metric"
 
-Modules[v28] = function(script, require)
+Modules[v33] = function(script, require)
     local card = require(script.Parent.card)
     local text = require(script.Parent.Parent.components.text)
     
     return function(parent, config)
         local root = card(parent, config)
-        text(root, { text = config.title or "", textSize = 14, color = "muted", order = 1 })
+        text(root, { text = config.title or "", textSize = 14, color = "color.muted", order = 1 })
         local number = text(root, {
             text = "",
             textSize = config.textSize or 29,
@@ -4586,7 +5699,7 @@ Modules[v28] = function(script, require)
             weight = Enum.FontWeight.SemiBold,
         })
     
-        local detail = text(root, { text = "", textSize = 13, color = "muted", order = 3 })
+        local detail = text(root, { text = "", textSize = 13, color = "color.muted", order = 3 })
         local metric = { root = root }
     
         function metric:setText(value, caption)
@@ -4600,11 +5713,36 @@ Modules[v28] = function(script, require)
     end
 end
 
--- src\elements\slider
-local v29 = Instance.new('ModuleScript', v31)
-v29.Name = "slider"
+-- src\elements\paragraph
+local v34 = Instance.new('ModuleScript', v37)
+v34.Name = "paragraph"
 
-Modules[v29] = function(script, require)
+Modules[v34] = function(script, require)
+    local field = require(script.Parent.Parent.components.field)
+    
+    return function(parent, config)
+        local paragraph = field(parent, {
+            name = config.name or "Paragraph",
+            order = config.order,
+            title = config.title or config.name,
+            titleWeight = Enum.FontWeight.Medium,
+            description = config.text or config.description or "",
+            plain = true,
+        })
+    
+        function paragraph:setText(text)
+            self.description.Text = text
+        end
+    
+        return paragraph
+    end
+end
+
+-- src\elements\slider
+local v35 = Instance.new('ModuleScript', v37)
+v35.Name = "slider"
+
+Modules[v35] = function(script, require)
     local field = require(script.Parent.Parent.components.field)
     local rangeSlider = require(script.Parent.Parent.components.rangeSlider)
     
@@ -4614,7 +5752,7 @@ Modules[v29] = function(script, require)
             order = config.order,
             title = config.title or config.name or "Slider",
             description = config.description,
-            accessoryWidth = 131,
+            accessoryWidth = config.input == false and 72 or 131,
             body = true,
         })
     
@@ -4625,10 +5763,10 @@ Modules[v29] = function(script, require)
 end
 
 -- src\elements\toggle
-local v30 = Instance.new('ModuleScript', v31)
-v30.Name = "toggle"
+local v36 = Instance.new('ModuleScript', v37)
+v36.Name = "toggle"
 
-Modules[v30] = function(script, require)
+Modules[v36] = function(script, require)
     local userInputService = game:GetService("UserInputService")
     
     local creator = require(script.Parent.Parent.modules.creator)
@@ -4655,7 +5793,7 @@ Modules[v30] = function(script, require)
             Transparency = 1,
             Thickness = 1,
             Parent = frame.root,
-            themeTag = { Color = "accent" },
+            themeTag = { Color = "color.accent" },
         })
     
         interaction.bindHover(owner, frame.root, function(active)
@@ -4708,8 +5846,9 @@ end
 Modules[VineUI] = function(script, require)
     local players = game:GetService("Players")
     local createWindow = require(script.components.window)
+    local createKeySystem = require(script.components.keySystem)
     
-    local VineUI = { options = {}, searchHistory = {}, errors = {}, themes = require(script.themes) }
+    local VineUI = { version = "v0.2.0", options = {}, searchHistory = {}, errors = {}, themes = require(script.themes) }
     
     function VineUI:safeCallback(context, callback, ...)
         local results = table.pack(pcall(callback, ...))
@@ -4727,30 +5866,73 @@ Modules[VineUI] = function(script, require)
         return true, table.unpack(results, 2, results.n)
     end
     
-    local optionListeners = {}
+    local optionListeners, historyListeners = {}, {}
     
-    function VineUI:onOptionChanged(callback)
-        assert(type(callback) == "function", "Expected an option change callback")
+    local function subscribe(listeners, callback)
+        assert(type(callback) == "function", "Expected a change callback")
         local subscription = {}
-        optionListeners[subscription] = callback
+        listeners[subscription] = callback
         return function()
-            optionListeners[subscription] = nil
+            listeners[subscription] = nil
         end
     end
     
-    function VineUI:_notifyOptionChanged(flag, option)
-        for subscription, callback in table.clone(optionListeners) do
-            if optionListeners[subscription] then
-                self:safeCallback("onOptionChanged", callback, flag, option)
+    function VineUI:onOptionChanged(callback)
+        return subscribe(optionListeners, callback)
+    end
+    
+    function VineUI:onSearchHistoryChanged(callback)
+        return subscribe(historyListeners, callback)
+    end
+    
+    local function notify(listeners, context, ...)
+        for subscription, callback in table.clone(listeners) do
+            if listeners[subscription] then
+                VineUI:safeCallback(context, callback, ...)
             end
         end
     end
     
-    function VineUI.new(config)
-        config = config or {}
+    function VineUI:_notifySearchHistoryChanged(option)
+        notify(historyListeners, "onSearchHistoryChanged", option)
+    end
+    
+    function VineUI:_notifyOptionChanged(flag, option)
+        notify(optionListeners, "onOptionChanged", flag, option)
+    end
+    
+    local pendingKeySystem
+    
+    local function getParent(config)
         local player = players.LocalPlayer
         assert(config.parent or player, "VineUI requires a PlayerGui on the client")
-        return createWindow(config.parent or player:WaitForChild("PlayerGui"), config, VineUI)
+        return config.parent or player:WaitForChild("PlayerGui")
+    end
+    
+    function VineUI:createKeySystem(config)
+        assert(type(config) == "table", "Expected a key system configuration")
+        assert(type(config.check) == "function", "keySystem.check must be a function")
+        assert(type(config.callback) == "function", "keySystem.callback must be a function")
+        assert(config.onCopy == nil or type(config.onCopy) == "function", "keySystem.onCopy must be a function")
+        assert(config.title == nil or type(config.title) == "string", "keySystem.title must be a string")
+        assert(config.placeholder == nil or type(config.placeholder) == "string", "keySystem.placeholder must be a string")
+    
+        local parent = getParent(config)
+        assert(not pendingKeySystem or not pendingKeySystem.Parent, "A key system is already open")
+        pendingKeySystem = createKeySystem(parent, config, self, function()
+            pendingKeySystem = nil
+            self:safeCallback("keySystem.callback", config.callback)
+        end)
+    
+        return pendingKeySystem
+    end
+    
+    function VineUI.new(config)
+        config = config or {}
+        assert(config.keySystem == nil, "Use VineUI:createKeySystem() before creating a window")
+        local parent = getParent(config)
+        assert(not pendingKeySystem, "Complete the key check before creating a window")
+        return createWindow(parent, config, VineUI)
     end
     
     function VineUI:createWindow(config)
@@ -4761,14 +5943,70 @@ Modules[VineUI] = function(script, require)
 end
 
 -- Folder: modules
-local v43 = Instance.new("Folder", VineUI)
-v43.Name = "modules"
+local v51 = Instance.new("Folder", VineUI)
+v51.Name = "modules"
+
+-- src\modules\backgroundBlur
+local v39 = Instance.new('ModuleScript', v51)
+v39.Name = "backgroundBlur"
+
+Modules[v39] = function(script, require)
+    local creator = require(script.Parent.creator)
+    
+    return function(window, strength, transparencyToken, themeTag)
+        local success, instance = pcall(function()
+            return creator.new("UIBlur", {
+                Strength = Enum.UIBlurStrength[strength],
+                Color = Color3.fromRGB(255, 255, 255),
+                Transparency = 0,
+                Enabled = false,
+                themeTag = themeTag,
+            })
+        end)
+    
+        local effect = { instance = success and instance or nil, visible = false }
+    
+        function effect:setVisible(visible)
+            self.visible = visible
+            if self.instance then
+                self.instance.Enabled = visible and (not window or window.blurEnabled)
+            end
+        end
+    
+        function effect:update()
+            if not self.instance or not self.instance.Parent then
+                return
+            end
+    
+            self:setVisible(self.visible)
+            if window and transparencyToken then
+                local surface = self.instance.Parent
+                local transparency = window.blurEnabled and creator.get(window:getTheme(), transparencyToken) or 0
+                local fade = creator.activeFades[surface]
+                if fade then
+                    fade:setTransparency(surface, "BackgroundTransparency", transparency)
+                else
+                    surface.BackgroundTransparency = transparency
+                end
+            end
+        end
+    
+        if success and window then
+            window.blurEffects[effect] = true
+            instance.Destroying:Once(function()
+                window.blurEffects[effect] = nil
+            end)
+        end
+    
+        return effect
+    end
+end
 
 -- src\modules\controlMetrics
-local v33 = Instance.new('ModuleScript', v43)
-v33.Name = "controlMetrics"
+local v40 = Instance.new('ModuleScript', v51)
+v40.Name = "controlMetrics"
 
-Modules[v33] = function(script, require)
+Modules[v40] = function(script, require)
     return {
         width = 184,
         height = 30,
@@ -4777,15 +6015,47 @@ Modules[v33] = function(script, require)
 end
 
 -- src\modules\creator
-local v34 = Instance.new('ModuleScript', v43)
-v34.Name = "creator"
+local v41 = Instance.new('ModuleScript', v51)
+v41.Name = "creator"
 
-Modules[v34] = function(script, require)
+Modules[v41] = function(script, require)
     local defaults = require(script.Parent.defaultProperties)
     local tween = require(script.Parent.tween)
     
     local creator = { activeFades = setmetatable({}, { __mode = "kv" }) }
     local themePrefix = "VineUITheme_"
+    local maxAliasDepth = 16
+    
+    -- Themes are flat tables keyed "group.name" ("surface.splash", "color.accent"), like
+    -- Zed themes and VS Code colorCustomizations. A string value that is the key of another
+    -- entry in the same theme is replaced by that entry's value, so entries can alias each
+    -- other ("search.highlight" = "color.accent"). Any other string is kept as is.
+    function creator.get(theme, key)
+        local value = theme[key]
+        for _ = 1, maxAliasDepth do
+            if type(value) ~= "string" then
+                break
+            end
+    
+            local target = theme[value]
+            if target == nil then
+                break
+            end
+    
+            value = target
+        end
+    
+        return value
+    end
+    
+    function creator.resolveTheme(theme)
+        local resolved = {}
+        for key in theme do
+            resolved[key] = creator.get(theme, key)
+        end
+    
+        return resolved
+    end
     
     function creator.new(className, properties, children)
         local object = Instance.new(className)
@@ -4823,7 +6093,7 @@ Modules[v34] = function(script, require)
             local colors
             for key, token in object:GetAttributes() do
                 if key:sub(1, #themePrefix) == themePrefix then
-                    local value = theme[token]
+                    local value = creator.get(theme, token)
                     if value ~= nil then
                         local property = key:sub(#themePrefix + 1)
                         if animated and typeof(value) == "Color3" then
@@ -4870,10 +6140,10 @@ Modules[v34] = function(script, require)
 end
 
 -- src\modules\defaultProperties
-local v35 = Instance.new('ModuleScript', v43)
-v35.Name = "defaultProperties"
+local v42 = Instance.new('ModuleScript', v51)
+v42.Name = "defaultProperties"
 
-Modules[v35] = function(script, require)
+Modules[v42] = function(script, require)
     local font = Font.new("rbxassetid://11702779409")
     
     return {
@@ -4883,6 +6153,7 @@ Modules[v35] = function(script, require)
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ScrollBarThickness = 3,
+            ScrollBarImageTransparency = 1,
             ScrollingDirection = Enum.ScrollingDirection.Y,
         },
         TextLabel = {
@@ -4907,10 +6178,10 @@ Modules[v35] = function(script, require)
 end
 
 -- src\modules\interaction
-local v36 = Instance.new('ModuleScript', v43)
-v36.Name = "interaction"
+local v43 = Instance.new('ModuleScript', v51)
+v43.Name = "interaction"
 
-Modules[v36] = function(script, require)
+Modules[v43] = function(script, require)
     local creator = require(script.Parent.creator)
     local tween = require(script.Parent.tween)
     
@@ -4957,7 +6228,7 @@ Modules[v36] = function(script, require)
             Thickness = 1.5,
             Transparency = 1,
             Parent = button,
-            themeTag = { Color = "accent" },
+            themeTag = { Color = "color.accent" },
         })
     
         local motion
@@ -4975,10 +6246,10 @@ Modules[v36] = function(script, require)
 end
 
 -- src\modules\presets
-local v37 = Instance.new('ModuleScript', v43)
-v37.Name = "presets"
+local v44 = Instance.new('ModuleScript', v51)
+v44.Name = "presets"
 
-Modules[v37] = function(script, require)
+Modules[v44] = function(script, require)
     return {
         hover = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
         toggleStretch = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -5002,10 +6273,10 @@ Modules[v37] = function(script, require)
 end
 
 -- src\modules\resizeLayout
-local v38 = Instance.new('ModuleScript', v43)
-v38.Name = "resizeLayout"
+local v45 = Instance.new('ModuleScript', v51)
+v45.Name = "resizeLayout"
 
-Modules[v38] = function(script, require)
+Modules[v45] = function(script, require)
     local resizeLayout = {}
     
     local function resizeAxis(first, last, delta, direction, minimum, length, grip)
@@ -5034,11 +6305,77 @@ Modules[v38] = function(script, require)
     return resizeLayout
 end
 
--- src\modules\searchIndex
-local v39 = Instance.new('ModuleScript', v43)
-v39.Name = "searchIndex"
+-- src\modules\scrollbar
+local v46 = Instance.new('ModuleScript', v51)
+v46.Name = "scrollbar"
 
-Modules[v39] = function(script, require)
+Modules[v46] = function(script, require)
+    local creator = require(script.Parent.creator)
+    local tween = require(script.Parent.tween)
+    
+    local idleTime = 1
+    
+    return function(frame)
+        local transparency = creator.new("NumberValue", { Value = frame.ScrollBarImageTransparency, Parent = frame })
+        local motion, timer, hideAt
+    
+        transparency:GetPropertyChangedSignal("Value"):Connect(function()
+            local fade = creator.activeFades[frame]
+            if fade then
+                fade:setTransparency(frame, "ScrollBarImageTransparency", transparency.Value)
+            else
+                frame.ScrollBarImageTransparency = transparency.Value
+            end
+        end)
+    
+        local function animate(target, preset)
+            if motion then
+                motion:Cancel()
+            end
+    
+            motion = tween.play(transparency, { Value = target }, preset)
+        end
+    
+        local function hide()
+            local remaining = hideAt - os.clock()
+            if remaining > 0 then
+                timer = task.delay(remaining, hide)
+                return
+            end
+    
+            timer = nil
+            animate(1, "hide")
+        end
+    
+        local function reveal()
+            hideAt = os.clock() + idleTime
+            if not timer then
+                animate(0.5, "hover")
+                timer = task.delay(idleTime, hide)
+            end
+        end
+    
+        frame.MouseEnter:Connect(reveal)
+        frame.MouseMoved:Connect(reveal)
+        frame.MouseWheelForward:Connect(reveal)
+        frame.MouseWheelBackward:Connect(reveal)
+        frame.Destroying:Connect(function()
+            if timer then
+                task.cancel(timer)
+            end
+    
+            if motion then
+                motion:Cancel()
+            end
+        end)
+    end
+end
+
+-- src\modules\searchIndex
+local v47 = Instance.new('ModuleScript', v51)
+v47.Name = "searchIndex"
+
+Modules[v47] = function(script, require)
     local searchIndex = {}
     
     function searchIndex.path(option)
@@ -5135,10 +6472,10 @@ Modules[v39] = function(script, require)
 end
 
 -- src\modules\snapLayout
-local v40 = Instance.new('ModuleScript', v43)
-v40.Name = "snapLayout"
+local v48 = Instance.new('ModuleScript', v51)
+v48.Name = "snapLayout"
 
-Modules[v40] = function(script, require)
+Modules[v48] = function(script, require)
     local snapLayout = {}
     
     local edgeThreshold = 20
@@ -5205,10 +6542,10 @@ Modules[v40] = function(script, require)
 end
 
 -- src\modules\tween
-local v41 = Instance.new('ModuleScript', v43)
-v41.Name = "tween"
+local v49 = Instance.new('ModuleScript', v51)
+v49.Name = "tween"
 
-Modules[v41] = function(script, require)
+Modules[v49] = function(script, require)
     local tweenService = game:GetService("TweenService")
     local presets = require(script.Parent.presets)
     
@@ -5224,11 +6561,12 @@ Modules[v41] = function(script, require)
 end
 
 -- src\modules\visibilityFade
-local v42 = Instance.new('ModuleScript', v43)
-v42.Name = "visibilityFade"
+local v50 = Instance.new('ModuleScript', v51)
+v50.Name = "visibilityFade"
 
-Modules[v42] = function(script, require)
+Modules[v50] = function(script, require)
     local creator = require(script.Parent.creator)
+    local tween = require(script.Parent.tween)
     
     local propertiesByClass = {
         TextLabel = { "TextTransparency", "TextStrokeTransparency" },
@@ -5244,6 +6582,7 @@ Modules[v42] = function(script, require)
     return function(owner, root, onChanged, excluded)
         local fade = { active = false, amount = creator.new("NumberValue", { Value = 1, Parent = root }) }
         local originals = {}
+        local activeBlur
     
         local function apply(object, properties)
             local amount = fade.amount.Value
@@ -5325,7 +6664,53 @@ Modules[v42] = function(script, require)
             table.clear(originals)
         end
     
+        function fade:cancel()
+            local motion = self.animation
+            self.animation = nil
+            activeBlur = nil
+    
+            if motion then
+                motion:Cancel()
+            end
+        end
+    
+        function fade:play(visible, blur, onComplete)
+            self:cancel()
+            activeBlur = blur
+    
+            if blur.instance then
+                blur.instance.Transparency = self.amount.Value
+                if visible then
+                    blur:setVisible(true)
+                end
+            end
+    
+            local motion = tween.play(self.amount, { Value = visible and 0 or 1 }, visible and "show" or "hide")
+            self.animation = motion
+            motion.Completed:Once(function(state)
+                if state ~= Enum.PlaybackState.Completed or self.animation ~= motion then
+                    return
+                end
+    
+                self.animation = nil
+                activeBlur = nil
+    
+                if blur.instance then
+                    blur.instance.Transparency = self.amount.Value
+                    blur:setVisible(visible)
+                end
+    
+                onComplete()
+            end)
+    
+            return motion
+        end
+    
         creator.addSignal(owner, fade.amount:GetPropertyChangedSignal("Value"), function()
+            if activeBlur and activeBlur.instance then
+                activeBlur.instance.Transparency = fade.amount.Value
+            end
+    
             for object, properties in originals do
                 if object.Parent then
                     apply(object, properties)
@@ -5342,53 +6727,83 @@ Modules[v42] = function(script, require)
 end
 
 -- Folder: themes
-local v47 = Instance.new("ModuleScript", VineUI)
-v47.Name = "themes"
+local v55 = Instance.new("ModuleScript", VineUI)
+v55.Name = "themes"
 
 -- src\themes\dark
-local v44 = Instance.new('ModuleScript', v47)
-v44.Name = "dark"
+local v52 = Instance.new('ModuleScript', v55)
+v52.Name = "dark"
 
-Modules[v44] = function(script, require)
+Modules[v52] = function(script, require)
     return {
-        notificationSurface = Color3.fromRGB(22, 24, 34),
-        layer = Color3.fromHex("FFFFFF"),
-        inputTransparency = 0.95,
-        surfaceTransparency = 0,
-        cardTransparency = 0.94,
-        cardShadowTransparency = 0.98,
-        fieldTransparency = 0.96,
-        hoverTabTransparency = 0.97,
-        buttonHoverTransparency = 0.93,
-        buttonPressTransparency = 0.88,
-        hero = Color3.fromHex("292D4A"),
-        chartFill = Color3.fromHex("505880"),
-        surface = Color3.fromHex("171923"),
-        panel = Color3.fromHex("222637"),
-        card = Color3.fromHex("25293A"),
-        field = Color3.fromHex("30364A"),
-        switchOff = Color3.fromRGB(97, 81, 112),
-        switchThumb = Color3.fromHex("FFFFFF"),
-        statusRunning = Color3.fromHex("2AC36B"),
-        stroke = Color3.fromHex("666077"),
-        text = Color3.fromRGB(250, 249, 245),
-        muted = Color3.fromHex("BFC7DD"),
-        accent = Color3.fromHex("7C83FD"),
-        onAccent = Color3.fromHex("101226"),
-        focusRing = Color3.fromHex("7C83FD"),
-        shadow = Color3.fromRGB(8, 6, 25),
-        glyph = Color3.fromHex("D4D7FF"),
-        searchSurface = Color3.fromRGB(9, 8, 12),
-        searchTransparency = 0.1,
-        searchBackdropTransparency = 0.7,
-        searchHighlight = Color3.fromRGB(157, 106, 234),
-        snapPreview = Color3.new(1, 1, 1),
+        ["color.text"] = Color3.fromRGB(250, 249, 245),
+        ["color.muted"] = Color3.fromHex("BFC7DD"),
+        ["color.accent"] = Color3.fromHex("7C83FD"),
+        ["color.onAccent"] = Color3.fromHex("101226"),
+        ["color.focusRing"] = "color.accent",
+        ["color.stroke"] = Color3.fromHex("666077"),
+        ["color.glyph"] = Color3.fromHex("D4D7FF"),
+        ["color.shadow"] = Color3.fromRGB(8, 6, 25),
+        ["color.layer"] = Color3.fromHex("FFFFFF"),
+    
+        ["surface.window"] = Color3.fromHex("171923"),
+        ["surface.splash"] = Color3.fromHex("171923"),
+        ["surface.panel"] = Color3.fromHex("222637"),
+        ["surface.card"] = Color3.fromHex("25293A"),
+        ["surface.field"] = Color3.fromHex("30364A"),
+        ["surface.hero"] = Color3.fromHex("292D4A"),
+        ["surface.notification"] = Color3.fromRGB(22, 24, 34),
+        ["surface.search"] = Color3.fromRGB(22, 24, 34),
+        ["surface.transparency"] = 0.2,
+        ["surface.insetEnabled"] = false,
+        ["surface.insetTransparency"] = 0.9,
+    
+        ["notification.transparency"] = 0.2,
+    
+        ["input.transparency"] = 0.95,
+    
+        ["card.transparency"] = 0.94,
+        ["card.shadowTransparency"] = 0.98,
+    
+        ["field.transparency"] = 0.96,
+    
+        ["tab.hoverTransparency"] = 0.97,
+    
+        ["button.hoverTransparency"] = 0.93,
+        ["button.pressTransparency"] = 0.88,
+    
+        ["resize.hoverTransparency"] = 0.9,
+        ["resize.pressTransparency"] = 0.85,
+    
+        ["chart.fill"] = Color3.fromHex("505880"),
+    
+        ["switch.off"] = Color3.fromRGB(97, 81, 112),
+        ["switch.thumb"] = Color3.fromHex("FFFFFF"),
+    
+        ["status.running"] = Color3.fromHex("2AC36B"),
+    
+        ["search.backdrop"] = Color3.fromRGB(0, 0, 0),
+        ["search.backdropTransparency"] = 0.8,
+        ["search.backdropBlurColor"] = Color3.fromRGB(255, 255, 255),
+        ["search.backdropBlurTransparency"] = 0.7,
+        ["search.transparency"] = 0.35,
+        ["search.shadow"] = "color.shadow",
+        ["search.shadowTransparency"] = 0.75,
+        ["search.strokeTransparency"] = 0.2,
+        ["search.query"] = "color.accent",
+        ["search.queryTransparency"] = 0.8,
+        ["search.highlight"] = "color.accent",
+        ["search.highlightTransparency"] = 0.8,
+        ["search.opaqueTransparency"] = 0,
+        ["search.hiddenTransparency"] = 1,
+    
+        ["snap.preview"] = Color3.new(1, 1, 1),
     }
 end
 
 -- src\themes\init
 
-Modules[v47] = function(script, require)
+Modules[v55] = function(script, require)
     return {
         default = "light",
         dark = require(script.dark),
@@ -5397,43 +6812,73 @@ Modules[v47] = function(script, require)
 end
 
 -- src\themes\light
-local v46 = Instance.new('ModuleScript', v47)
-v46.Name = "light"
+local v54 = Instance.new('ModuleScript', v55)
+v54.Name = "light"
 
-Modules[v46] = function(script, require)
+Modules[v54] = function(script, require)
     return {
-        notificationSurface = Color3.fromRGB(247, 248, 255),
-        layer = Color3.fromHex("FFFFFF"),
-        inputTransparency = 0.58,
-        surfaceTransparency = 0,
-        cardTransparency = 0.65,
-        cardShadowTransparency = 0.96,
-        fieldTransparency = 0.72,
-        hoverTabTransparency = 0.82,
-        buttonHoverTransparency = 0.94,
-        buttonPressTransparency = 0.89,
-        hero = Color3.fromHex("E5E5FA"),
-        chartFill = Color3.fromHex("C5C8F3"),
-        surface = Color3.fromHex("F7F8FF"),
-        panel = Color3.fromHex("E8EBF7"),
-        card = Color3.fromHex("E5E9F6"),
-        field = Color3.fromHex("F9FAFF"),
-        switchOff = Color3.fromHex("CFD4E6"),
-        switchThumb = Color3.fromHex("FFFFFF"),
-        statusRunning = Color3.fromHex("2AC36B"),
-        stroke = Color3.fromHex("B9AFCF"),
-        text = Color3.fromHex("1A2040"),
-        muted = Color3.fromHex("515C82"),
-        accent = Color3.fromHex("7C83FD"),
-        onAccent = Color3.fromHex("101226"),
-        focusRing = Color3.fromHex("6259AD"),
-        shadow = Color3.fromHex("273367"),
-        glyph = Color3.fromHex("454DA5"),
-        searchSurface = Color3.fromHex("F7F2F6"),
-        searchTransparency = 0,
-        searchBackdropTransparency = 0.75,
-        searchHighlight = Color3.fromHex("7C83FD"),
-        snapPreview = Color3.new(0, 0, 0),
+        ["color.text"] = Color3.fromHex("1A2040"),
+        ["color.muted"] = Color3.fromHex("515C82"),
+        ["color.accent"] = Color3.fromHex("7C83FD"),
+        ["color.onAccent"] = Color3.fromHex("101226"),
+        ["color.focusRing"] = Color3.fromHex("6259AD"),
+        ["color.stroke"] = Color3.fromHex("B9AFCF"),
+        ["color.glyph"] = Color3.fromHex("454DA5"),
+        ["color.shadow"] = Color3.fromHex("273367"),
+        ["color.layer"] = Color3.fromHex("FFFFFF"),
+    
+        ["surface.window"] = Color3.fromRGB(232, 233, 239),
+        ["surface.splash"] = Color3.fromRGB(248, 249, 255),
+        ["surface.panel"] = Color3.fromHex("E8EBF7"),
+        ["surface.card"] = Color3.fromHex("E5E9F6"),
+        ["surface.field"] = Color3.fromHex("F9FAFF"),
+        ["surface.hero"] = Color3.fromHex("E5E5FA"),
+        ["surface.notification"] = Color3.fromRGB(247, 248, 255),
+        ["surface.search"] = Color3.fromRGB(248, 249, 255),
+        ["surface.transparency"] = 0.2,
+        ["surface.insetEnabled"] = true,
+        ["surface.insetTransparency"] = 0.9,
+    
+        ["notification.transparency"] = 0.2,
+    
+        ["input.transparency"] = 0.58,
+    
+        ["card.transparency"] = 0.65,
+        ["card.shadowTransparency"] = 0.96,
+    
+        ["field.transparency"] = 0.72,
+    
+        ["tab.hoverTransparency"] = 0.82,
+    
+        ["button.hoverTransparency"] = 0.94,
+        ["button.pressTransparency"] = 0.89,
+    
+        ["resize.hoverTransparency"] = 0.9,
+        ["resize.pressTransparency"] = 0.85,
+    
+        ["chart.fill"] = Color3.fromHex("C5C8F3"),
+    
+        ["switch.off"] = Color3.fromHex("CFD4E6"),
+        ["switch.thumb"] = Color3.fromHex("FFFFFF"),
+    
+        ["status.running"] = Color3.fromHex("2AC36B"),
+    
+        ["search.backdrop"] = Color3.fromRGB(0, 0, 0),
+        ["search.backdropTransparency"] = 0.8,
+        ["search.backdropBlurColor"] = Color3.fromRGB(255, 255, 255),
+        ["search.backdropBlurTransparency"] = 0.7,
+        ["search.transparency"] = 0.35,
+        ["search.shadow"] = Color3.fromRGB(127, 127, 127),
+        ["search.shadowTransparency"] = 0.75,
+        ["search.strokeTransparency"] = 0.2,
+        ["search.query"] = Color3.fromRGB(253, 253, 253),
+        ["search.queryTransparency"] = 0.5,
+        ["search.highlight"] = Color3.fromRGB(253, 253, 253),
+        ["search.highlightTransparency"] = 0.5,
+        ["search.opaqueTransparency"] = 0,
+        ["search.hiddenTransparency"] = 1,
+    
+        ["snap.preview"] = Color3.new(0, 0, 0),
     }
 end
 

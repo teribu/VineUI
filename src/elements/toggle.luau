@@ -24,7 +24,7 @@ return function(owner, parent, config)
         Transparency = 1,
         Thickness = 1,
         Parent = frame.root,
-        themeTag = { Color = "accent" },
+        themeTag = { Color = "color.accent" },
     })
 
     interaction.bindHover(owner, frame.root, function(active)

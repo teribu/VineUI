@@ -1,4 +1,5 @@
 local creator = require(script.Parent.creator)
+local tween = require(script.Parent.tween)
 
 local propertiesByClass = {
     TextLabel = { "TextTransparency", "TextStrokeTransparency" },
@@ -14,6 +15,7 @@ local propertiesByClass = {
 return function(owner, root, onChanged, excluded)
     local fade = { active = false, amount = creator.new("NumberValue", { Value = 1, Parent = root }) }
     local originals = {}
+    local activeBlur
 
     local function apply(object, properties)
         local amount = fade.amount.Value
@@ -95,7 +97,53 @@ return function(owner, root, onChanged, excluded)
         table.clear(originals)
     end
 
+    function fade:cancel()
+        local motion = self.animation
+        self.animation = nil
+        activeBlur = nil
+
+        if motion then
+            motion:Cancel()
+        end
+    end
+
+    function fade:play(visible, blur, onComplete)
+        self:cancel()
+        activeBlur = blur
+
+        if blur.instance then
+            blur.instance.Transparency = self.amount.Value
+            if visible then
+                blur:setVisible(true)
+            end
+        end
+
+        local motion = tween.play(self.amount, { Value = visible and 0 or 1 }, visible and "show" or "hide")
+        self.animation = motion
+        motion.Completed:Once(function(state)
+            if state ~= Enum.PlaybackState.Completed or self.animation ~= motion then
+                return
+            end
+
+            self.animation = nil
+            activeBlur = nil
+
+            if blur.instance then
+                blur.instance.Transparency = self.amount.Value
+                blur:setVisible(visible)
+            end
+
+            onComplete()
+        end)
+
+        return motion
+    end
+
     creator.addSignal(owner, fade.amount:GetPropertyChangedSignal("Value"), function()
+        if activeBlur and activeBlur.instance then
+            activeBlur.instance.Transparency = fade.amount.Value
+        end
+
         for object, properties in originals do
             if object.Parent then
                 apply(object, properties)
