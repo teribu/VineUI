@@ -1,21 +1,22 @@
 local userInputService = game:GetService("UserInputService")
 
-local creator = require(script.Parent.Parent.modules.creator)
-local interaction = require(script.Parent.Parent.modules.interaction)
-local tween = require(script.Parent.Parent.modules.tween)
-local button = require(script.Parent.button)
-local textInput = require(script.Parent.textInput)
+local creator = require("../modules/creator")
+local interaction = require("../modules/interaction")
+local tween = require("../modules/tween")
+local button = require("./button")
+local textInput = require("./textInput")
 
 local new = creator.new
 local addSignal = creator.addSignal
 local inputTypes = Enum.UserInputType
 
 return function(owner, body, accessory, config)
-    local slider = {}
     local interactive = config.input ~= false
     local minimum = config.min or 0
     local maximum = config.max or 100
     local step = config.step or 1
+
+    local slider = { min = minimum, max = maximum, step = step }
 
     assert(maximum > minimum and step > 0, "Invalid slider range")
 
@@ -37,9 +38,8 @@ return function(owner, body, accessory, config)
     local rail = new("Frame", {
         Name = "Rail",
         Size = UDim2.new(1, 0, 0, 5),
-        BackgroundTransparency = 0.3,
         Parent = slider.track,
-        themeTag = { BackgroundColor3 = "color.stroke" },
+        themeTag = { BackgroundColor3 = "slider.track", BackgroundTransparency = "slider.trackTransparency" },
     }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local fill = new("Frame", {
         Name = "Fill",
@@ -144,10 +144,11 @@ return function(owner, body, accessory, config)
         end
     end)
 
-    local function stepButton(name, text, order, direction)
+    local function stepButton(name, icon, order, direction)
         button(owner, accessory, {
             name = name,
-            text = text,
+            text = "",
+            icon = icon,
             order = order,
             style = "outline",
             size = UDim2.fromOffset(28, 28),
@@ -157,8 +158,8 @@ return function(owner, body, accessory, config)
         })
     end
 
-    stepButton("Decrease", "-", 1, -1)
-    stepButton("Increase", "+", 3, 1)
+    stepButton("Decrease", "minus", 1, -1)
+    stepButton("Increase", "plus", 3, 1)
 
     local drag
     local hovered = false
@@ -169,9 +170,11 @@ return function(owner, body, accessory, config)
             railTween:Cancel()
         end
 
-        railTween = tween.play(rail, {
-            BackgroundTransparency = drag and 0 or (hovered and 0.12 or 0.3),
-        }, "hover")
+        local idle = owner:getTheme()["slider.trackTransparency"]
+        local reduction = drag and 0.16 or (hovered and 0.08 or 0)
+        local transparency = math.clamp(idle - reduction, 0, 1)
+
+        railTween = tween.play(rail, { BackgroundTransparency = transparency }, "hover")
     end
 
     local function stopDrag()

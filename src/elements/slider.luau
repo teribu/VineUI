@@ -1,5 +1,5 @@
-local field = require(script.Parent.Parent.components.field)
-local rangeSlider = require(script.Parent.Parent.components.rangeSlider)
+local field = require("../components/field")
+local rangeSlider = require("../components/rangeSlider")
 
 return function(owner, parent, config)
     local frame = field(parent, {

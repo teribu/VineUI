@@ -1,5 +1,5 @@
-local creator = require(script.Parent.creator)
-local tween = require(script.Parent.tween)
+local creator = require("./creator")
+local tween = require("./tween")
 
 local propertiesByClass = {
     TextLabel = { "TextTransparency", "TextStrokeTransparency" },
@@ -111,7 +111,7 @@ return function(owner, root, onChanged, excluded)
         self:cancel()
         activeBlur = blur
 
-        if blur.instance then
+        if blur and blur.instance then
             blur.instance.Transparency = self.amount.Value
             if visible then
                 blur:setVisible(true)
@@ -128,7 +128,7 @@ return function(owner, root, onChanged, excluded)
             self.animation = nil
             activeBlur = nil
 
-            if blur.instance then
+            if blur and blur.instance then
                 blur.instance.Transparency = self.amount.Value
                 blur:setVisible(visible)
             end

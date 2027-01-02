@@ -1,6 +1,6 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local snapLayout = require(script.Parent.Parent.modules.snapLayout)
-local tween = require(script.Parent.Parent.modules.tween)
+local creator = require("../modules/creator")
+local snapLayout = require("../modules/snapLayout")
+local tween = require("../modules/tween")
 
 local new = creator.new
 local addSignal = creator.addSignal

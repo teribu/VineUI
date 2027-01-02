@@ -1,21 +1,22 @@
 local runService = game:GetService("RunService")
 local userInputService = game:GetService("UserInputService")
 
-local creator = require(script.Parent.Parent.modules.creator)
-local themes = require(script.Parent.Parent.themes)
-local snapLayout = require(script.Parent.Parent.modules.snapLayout)
-local tween = require(script.Parent.Parent.modules.tween)
-local createDragHandle = require(script.Parent.dragHandle)
-local createHeader = require(script.Parent.header)
-local createTab = require(script.Parent.tab)
-local createResizeHandles = require(script.Parent.resizeHandles)
-local createSnapPreview = require(script.Parent.snapPreview)
-local createStatusBar = require(script.Parent.statusBar)
-local createNotifications = require(script.Parent.notification)
-local createSearch = require(script.Parent.search)
-local createSplash = require(script.Parent.splash)
-local createBackgroundBlur = require(script.Parent.Parent.modules.backgroundBlur)
-local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
+local vindex = require("../modules/vindex")
+local creator = require("../modules/creator")
+local themes = require("../themes")
+local snapLayout = require("../modules/snapLayout")
+local tween = require("../modules/tween")
+local createDragHandle = require("./dragHandle")
+local createHeader = require("./header")
+local createTab = require("./tab")
+local createResizeHandles = require("./resizeHandles")
+local createSnapPreview = require("./snapPreview")
+local createStatusBar = require("./statusBar")
+local createNotifications = require("./notification")
+local createSearch = require("./search")
+local createSplash = require("./splash")
+local createBackgroundBlur = require("../modules/backgroundBlur")
+local createVisibilityFade = require("../modules/visibilityFade")
 
 local new = creator.new
 local addSignal = creator.addSignal
@@ -47,9 +48,14 @@ return function(parent, config, library)
         end
     end
 
+    library.deletedOptions = library.deletedOptions or {}
     local window = {
+        confirmFlags = {},
+        reservedWarnings = {},
         connections = {},
         library = library,
+        vindexCommands = config.vindexCommands ~= false,
+        ghostText = config.ghostText ~= false,
         searchKey = config.searchKey == nil and Enum.KeyCode.Space or config.searchKey,
         searchModifier = config.searchModifier == nil and Enum.KeyCode.LeftControl or config.searchModifier,
         tabs = {},
@@ -118,13 +124,20 @@ return function(parent, config, library)
         }),
     })
 
+    vindex.registerConfirmation(window, vindex.rememberPrefix .. "delete")
+
     window.search = createSearch(window)
+
+    function window:dialog(config)
+        return self.search.dialog:open(config)
+    end
+
     local fade = createVisibilityFade(window, window.surface, function(amount)
         motionScale.Scale = 1 - amount * 0.035
     end, window.search.root)
     local startupGui
     local destroyCallbacks = {}
-    local hintGui, hintStack, restoreHint
+    local hiddenNotification, finishClose
 
     window.snapPreview = createSnapPreview(window)
     window.content = new("Frame", {
@@ -151,7 +164,7 @@ return function(parent, config, library)
 
     window.statusBar = createStatusBar(window, window.content, statusBarHeight)
     window.resizeController = createResizeHandles(window, window.surface)
-    window.notifications = createNotifications(window)
+    window.notifications = createNotifications(window, parent)
 
     local function measure(size, viewport)
         return Vector2.new(size.X.Scale * viewport.X + size.X.Offset, size.Y.Scale * viewport.Y + size.Y.Offset)
@@ -178,10 +191,6 @@ return function(parent, config, library)
         window.content.Size = UDim2.fromScale(1 / scale, 1 / scale)
         window.search:resize(size, scale)
         window.notifications:resize(scale)
-
-        if hintStack then
-            hintStack:resize(scale)
-        end
 
         window.statusBar:setSize(size, scale)
         window.statusBar:setMode(window.snapEdge)
@@ -271,6 +280,23 @@ return function(parent, config, library)
         self.preMaximize = nil
         self.resizedSize = nil
         self.requestedSize = size
+        self.statusBar:setMode(nil)
+        self:updateLayout(true)
+        self.preferencesChanged:Fire()
+        return true
+    end
+
+    function window:resetPosition()
+        if self.destroyed then
+            return false
+        end
+
+        self.resizeController:stop()
+        self.cancelDrag()
+        self.IsSnapped = false
+        self.snapEdge = nil
+        self.preMaximize = nil
+        self.dragOffset = Vector2.zero
         self.statusBar:setMode(nil)
         self:updateLayout(true)
         self.preferencesChanged:Fire()
@@ -447,7 +473,8 @@ return function(parent, config, library)
         end
     end
 
-    local function updateBlur()
+    local function updateBlur(animated)
+        window.notifications:applyTheme(window:getTheme(), window.blurEnabled, animated)
         for effect in window.blurEffects do
             effect:update()
         end
@@ -509,16 +536,12 @@ return function(parent, config, library)
         end
 
         local theme = self:getTheme()
-        updateBlur()
+        updateBlur(changed and self.themeApplied)
         creator.setTheme(self.gui, theme, changed and self.themeApplied)
-        self.search:applyTheme(theme)
+        self.search:applyTheme()
 
         if startupGui then
             creator.setTheme(startupGui, theme, changed)
-        end
-
-        if hintGui then
-            creator.setTheme(hintGui, theme, changed and self.themeApplied)
         end
 
         self.themeApplied = true
@@ -556,12 +579,64 @@ return function(parent, config, library)
 
     local function unregisterOptions(tab)
         for flag, option in tab.flags do
-            if library.options[flag] == option then
+            creator.disconnect(option.signalOwner)
+            if window.usage then
+                window.usage[option] = nil
+            end
+
+            if not window.destroyed and window.confirmFlags[option.flag] == option then
+                vindex.detachConfirmation(window, option)
+            elseif library.options[flag] == option then
                 library.options[flag] = nil
             end
         end
 
         table.clear(tab.flags)
+    end
+
+    function window:_deleteOption(option)
+        local flag = option.flag
+        if
+            self.destroyed
+            or option.window ~= self
+            or library.options[flag] ~= option
+            or not option.tab
+            or not option.root
+            or flag:lower():sub(1, #vindex.rememberPrefix) == vindex.rememberPrefix
+        then
+            return false
+        end
+
+        local tab = option.tab
+        if self.keyCapture == option then
+            option:cancelCapture()
+        end
+
+        local index = table.find(tab.keybinds, option)
+        if index then
+            table.remove(tab.keybinds, index)
+        end
+
+        if option.save then
+            library.deletedOptions[flag] = {
+                window = self,
+                value = vindex.copy(option.value),
+                multi = option.multi,
+                options = option.multi and table.clone(option.options) or nil,
+            }
+        end
+
+        library.options[flag] = nil
+        tab.flags[flag] = nil
+
+        if self.usage then
+            self.usage[option] = nil
+        end
+
+        creator.disconnect(option.signalOwner)
+        option.root:Destroy()
+        self.search:refresh()
+        return true
     end
 
     function window:setSearchShortcut(key, modifier)
@@ -570,37 +645,80 @@ return function(parent, config, library)
     end
 
     function window:toggleSearch()
-        if not self.destroyed and self.visible and self.gui.Enabled then
+        if not self.destroyed and not self.loading and not self.loadFailed and not self.search.dialog.active then
             self.search:setOpen(not self.search.opened)
         end
     end
 
-    local searchHighlight
+    local searchHighlight, jumpId = nil, 0
 
     function window:jumpToOption(flag)
         local option = library.options[flag]
-        if self.destroyed or not option or option.window ~= self or not self:showTab(option.tab.id) then
+        if self.destroyed or not option or option.window ~= self or not option.tab then
             return false
         end
 
+        if not self:showTab(option.tab.id) then
+            return false
+        end
+
+        jumpId += 1
+        local id = jumpId
+        local page = option.tab.root
+
+        local function valid()
+            return not self.destroyed
+                and self.visible
+                and id == jumpId
+                and library.options[flag] == option
+                and option.root.Parent
+                and self.selectedTab == option.tab.id
+        end
+
         task.defer(function()
-            runService.Heartbeat:Wait()
-            if
-                self.destroyed
-                or library.options[flag] ~= option
-                or not option.root.Parent
-                or self.selectedTab ~= option.tab.id
-            then
+            -- AutomaticCanvasSize can settle a frame after the page transition.
+            local previous
+            local deadline = os.clock() + 2
+
+            while valid() do
+                runService.Heartbeat:Wait()
+                if not valid() or os.clock() >= deadline then
+                    return
+                end
+
+                if
+                    option.tab:isTransitioning()
+                    or fade.active
+                    or (self.snapAnimation and self.snapAnimation.PlaybackState == Enum.PlaybackState.Playing)
+                    or page.AbsoluteWindowSize.Y <= 0
+                    or option.root.AbsoluteSize.Y <= 0
+                then
+                    previous = nil
+                    continue
+                end
+
+                local center = option.root.AbsolutePosition.Y - page.AbsolutePosition.Y + option.root.AbsoluteSize.Y / 2
+                local viewport = page.AbsoluteWindowSize.Y
+                local canvas = page.AbsoluteCanvasSize.Y
+                local current = page.CanvasPosition
+                local target = math.clamp(current.Y + center - viewport / 2, 0, math.max(0, canvas - viewport))
+                local layout = Vector3.new(target, canvas, viewport)
+
+                if layout == previous then
+                    if math.abs(current.Y - target) <= 1 then
+                        break
+                    end
+
+                    page.CanvasPosition = Vector2.new(current.X, target)
+                end
+
+                previous = layout
+            end
+
+            if not valid() then
                 return
             end
 
-            local page = option.tab.root
-            local scale = math.max(self.scale.Scale, 0.01)
-            local relative = (option.root.AbsolutePosition.Y - page.AbsolutePosition.Y) / scale
-            local remaining = math.max(0, page.AbsoluteCanvasSize.Y - page.AbsoluteWindowSize.Y)
-
-            page.CanvasPosition =
-                Vector2.new(page.CanvasPosition.X, math.clamp(page.CanvasPosition.Y + relative - 6, 0, remaining))
             if searchHighlight and searchHighlight.Parent then
                 searchHighlight:Destroy()
             end
@@ -657,7 +775,7 @@ return function(parent, config, library)
 
         self.tabs[id] = tab
         table.insert(self.tabOrder, id)
-        self.header:add(id, title)
+        self.header:add(id, title, config.icon)
         creator.setTheme(tab.root, self:getTheme())
 
         if self.selectedTab then
@@ -722,7 +840,7 @@ return function(parent, config, library)
         tab:cancelPageTransition()
         creator.disconnect(tab)
         unregisterOptions(tab)
-        tab.root:Destroy()
+        tab.page:Destroy()
         self.header:remove(id)
         self.tabs[id] = nil
         self.search:refresh()
@@ -756,26 +874,14 @@ return function(parent, config, library)
         end
     end
 
-    local function showRestoreHint()
+    local function notifyHidden()
         local key = config.minimizeKey
         if not key then
             return
         end
 
-        if not hintStack then
-            hintGui = new("ScreenGui", {
-                Name = "VineUIRestoreHint",
-                DisplayOrder = window.gui.DisplayOrder + 1,
-                ScreenInsets = window.gui.ScreenInsets,
-                Parent = parent,
-            })
-
-            hintStack = createNotifications(window, hintGui, { width = 242, minHeight = 58 })
-            hintStack:resize(window.scale.Scale)
-        end
-
-        if restoreHint then
-            restoreHint:close()
+        if hiddenNotification then
+            hiddenNotification:close()
         end
 
         local names = {
@@ -785,15 +891,14 @@ return function(parent, config, library)
             RightShift = "Right Shift",
         }
 
-        restoreHint = hintStack:push({
+        hiddenNotification = window:notify({
             title = "VineUI hidden",
-            text = ("Press %s to reopen."):format(names[key.Name] or key.Name),
+            text = ("Press %s to show the window"):format(names[key.Name] or key.Name),
             duration = 3.5,
         })
     end
 
-    function window:setVisibility(visible)
-        visible = visible == true
+    local function setVisibility(self, visible)
         if
             self.destroyed
             or (visible and (self.loading or self.loadFailed))
@@ -802,28 +907,30 @@ return function(parent, config, library)
             return
         end
 
-        self.visible = visible
-
         if not visible then
+            self.search:setOpen(false)
+            if self.destroyed then
+                return
+            end
+
             if self.keyCapture then
                 self.keyCapture:cancelCapture()
             end
 
-            self.search:setOpen(false)
             self.resizeController:stop()
             self.cancelDrag()
         end
 
+        self.visible = visible
         for id, tab in self.tabs do
             tab:setPageVisible(id == self.selectedTab, false)
         end
 
-        self.notifications:setWindowVisible(visible)
-        if not visible then
-            showRestoreHint()
-        elseif restoreHint then
-            restoreHint:close()
-            restoreHint = nil
+        if not visible and not self.closing then
+            notifyHidden()
+        elseif hiddenNotification then
+            hiddenNotification:close()
+            hiddenNotification = nil
         end
 
         self.surface.Interactable = visible
@@ -840,6 +947,9 @@ return function(parent, config, library)
             end
 
             fade:reset()
+            if finishClose then
+                finishClose()
+            end
         end)
 
         if visible then
@@ -851,12 +961,20 @@ return function(parent, config, library)
         end
     end
 
-    local function release()
+    function window:setVisibility(visible)
+        if not self.closing then
+            setVisibility(self, visible == true)
+        end
+    end
+
+    local function release(keepNotifications)
         if window.destroyed then
             return
         end
 
         window.destroyed = true
+        finishClose = nil
+
         for callback in table.clone(destroyCallbacks) do
             library:safeCallback("window.onDestroy", callback)
         end
@@ -876,14 +994,24 @@ return function(parent, config, library)
         table.clear(window.blurEffects)
         creator.disconnect(window)
         window.header:disconnect()
-        window.notifications:destroy()
 
-        if hintStack then
-            hintStack:destroy()
-            hintGui:Destroy()
+        if keepNotifications then
+            window.notifications:detach()
+        else
+            window.notifications:destroy()
         end
 
         window.search:destroy()
+        for _, option in window.confirmFlags do
+            library.options[option.storageKey] = nil
+        end
+
+        for flag, option in library.deletedOptions do
+            if option.window == window then
+                library.deletedOptions[flag] = nil
+            end
+        end
+
         for _, tab in window.tabs do
             tab:cancelPageTransition()
             creator.disconnect(tab)
@@ -899,6 +1027,35 @@ return function(parent, config, library)
             release()
             self.gui:Destroy()
         end
+    end
+
+    function window:close(options)
+        if self.destroyed or self.closing then
+            return false
+        end
+
+        self.closing = true
+        local notify = not options or options.notify ~= false
+        finishClose = function()
+            if self.destroyed then
+                return
+            end
+
+            if notify then
+                self:notify({ title = "VineUI", text = "Window closed." })
+            end
+
+            release(true)
+            self.gui:Destroy()
+        end
+
+        if self.visible then
+            setVisibility(self, false)
+        elseif not fade.animation then
+            finishClose()
+        end
+
+        return true
     end
 
     addSignal(window, window.gui.Destroying, release)
@@ -943,7 +1100,17 @@ return function(parent, config, library)
     end
 
     addSignal(window, userInputService.InputBegan, function(input, processed)
+        if window.closing then
+            return
+        end
+
         local key = input.KeyCode
+        if window.search.dialog.active and input.UserInputType == Enum.UserInputType.Keyboard then
+            pendingMinimize = false
+            window.search.dialog:handleKey(key)
+            return
+        end
+
         if window.keyCapture and input.UserInputType == Enum.UserInputType.Keyboard then
             pendingMinimize = false
             if key == keyCodes.Escape then
@@ -958,8 +1125,6 @@ return function(parent, config, library)
         if
             window.searchKey
             and key == window.searchKey
-            and window.visible
-            and window.gui.Enabled
             and isModifierDown()
             and (not processed or (window.search.opened and window.searchModifier))
         then
@@ -968,7 +1133,16 @@ return function(parent, config, library)
             return
         end
 
-        if window.search.opened and (key == keyCodes.Escape or key == keyCodes.Up or key == keyCodes.Down) then
+        if
+            window.search.opened
+            and (
+                key == keyCodes.Escape
+                or key == keyCodes.Up
+                or key == keyCodes.Down
+                or key == keyCodes.Tab
+                or key == keyCodes.Right
+            )
+        then
             window.search:handleKey(key)
             return
         end
@@ -1035,7 +1209,7 @@ return function(parent, config, library)
     window:setResizable(config.resizableWindow ~= false)
 
     if config.defaultTab ~= false then
-        window.home = window:addTab({ id = "home", title = config.title or "vineui" })
+        window.home = window:addTab({ id = "home", title = config.title or "vineui", icon = "home" })
     end
 
     window.gui.Parent = parent

@@ -1,6 +1,6 @@
-local field = require(script.Parent.Parent.components.field)
-local button = require(script.Parent.Parent.components.button)
-local metrics = require(script.Parent.Parent.modules.controlMetrics)
+local field = require("../components/field")
+local button = require("../components/button")
+local metrics = require("../modules/controlMetrics")
 
 local keys = {}
 for _, key in Enum.KeyCode:GetEnumItems() do

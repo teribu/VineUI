@@ -1,8 +1,10 @@
 local players = game:GetService("Players")
-local createWindow = require(script.components.window)
-local createKeySystem = require(script.components.keySystem)
+local createWindow = require("@self/components/window")
+local createKeySystem = require("@self/components/keySystem")
 
-local VineUI = { version = "v0.2.0", options = {}, searchHistory = {}, errors = {}, themes = require(script.themes) }
+local VineUI = { version = "v0.3.0", options = {}, searchHistory = {}, errors = {}, themes = require("@self/themes") }
+
+VineUI.getIcon = require("@self/modules/getIcon")
 
 function VineUI:safeCallback(context, callback, ...)
     local results = table.pack(pcall(callback, ...))

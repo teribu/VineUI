@@ -1,7 +1,7 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local field = require(script.Parent.Parent.components.field)
-local textInput = require(script.Parent.Parent.components.textInput)
-local metrics = require(script.Parent.Parent.modules.controlMetrics)
+local creator = require("../modules/creator")
+local field = require("../components/field")
+local textInput = require("../components/textInput")
+local metrics = require("../modules/controlMetrics")
 
 return function(parent, config)
     local width = config.width or metrics.width

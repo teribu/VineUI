@@ -1,5 +1,5 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local createSplashLayout = require(script.Parent.splashLayout)
+local creator = require("../modules/creator")
+local createSplashLayout = require("./splashLayout")
 
 local new = creator.new
 

@@ -1,5 +1,6 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local button = require(script.Parent.button)
+local creator = require("../modules/creator")
+local getIcon = require("../modules/getIcon")
+local button = require("./button")
 
 local new = creator.new
 
@@ -18,17 +19,6 @@ local snapNames = {
     bottomLeft = "bottom left",
     bottomRight = "bottom right",
 }
-
-local function circle(size, position, color, parent)
-    return new("Frame", {
-        Size = UDim2.fromOffset(size, size),
-        Position = position,
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundTransparency = 0,
-        Parent = parent,
-        themeTag = { BackgroundColor3 = color },
-    }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-end
 
 return function(window, parent, height)
     local statusBar = {}
@@ -104,52 +94,16 @@ return function(window, parent, height)
         Parent = statusBar.theme,
     })
 
-    statusBar.sun = new("Frame", {
+    statusBar.sun = getIcon("sun", 16, {
         Name = "SunIcon",
-        Size = UDim2.fromOffset(16, 16),
         Parent = statusBar.theme,
+        themeTag = { ImageColor3 = "color.glyph" },
     })
-
-    circle(6, UDim2.fromScale(0.5, 0.5), "color.glyph", statusBar.sun)
-    for ray = 0, 7 do
-        local angle = ray * math.pi / 4
-        new("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromOffset(8 + math.round(math.sin(angle) * 5.5), 8 - math.round(math.cos(angle) * 5.5)),
-            Size = UDim2.fromOffset(1, 3),
-            Rotation = ray * 45,
-            BackgroundTransparency = 0,
-            Parent = statusBar.sun,
-            themeTag = { BackgroundColor3 = "color.glyph" },
-        }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-    end
-
-    statusBar.moon = new("Frame", {
+    statusBar.moon = getIcon("moon", 16, {
         Name = "MoonIcon",
-        Size = UDim2.fromOffset(16, 16),
         Parent = statusBar.theme,
+        themeTag = { ImageColor3 = "color.glyph" },
     })
-
-    for row = 0, 21 do
-        local y = 3 + (row + 0.5) / 2
-        local outer = math.sqrt(math.max(0, 5.5 ^ 2 - (y - 8.5) ^ 2))
-        local left, right = 7.5 - outer, 7.5 + outer
-        local cut = 5.4 ^ 2 - (y - 6) ^ 2
-
-        if cut > 0 then
-            right = math.min(right, 10 - math.sqrt(cut))
-        end
-
-        if right > left then
-            new("Frame", {
-                Position = UDim2.fromScale(left / 16, (y - 0.25) / 16),
-                Size = UDim2.fromScale((right - left) / 16, 0.5 / 16),
-                BackgroundTransparency = 0,
-                Parent = statusBar.moon,
-                themeTag = { BackgroundColor3 = "color.glyph" },
-            })
-        end
-    end
 
     local function updateMessage()
         local text = statusBar.messageText or ""

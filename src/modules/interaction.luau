@@ -1,5 +1,5 @@
-local creator = require(script.Parent.creator)
-local tween = require(script.Parent.tween)
+local creator = require("./creator")
+local tween = require("./tween")
 
 local interaction = {}
 

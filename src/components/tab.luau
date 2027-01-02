@@ -1,9 +1,10 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local elements = require(script.Parent.Parent.elements)
-local bindScrollbar = require(script.Parent.Parent.modules.scrollbar)
-local tween = require(script.Parent.Parent.modules.tween)
-local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
+local creator = require("../modules/creator")
+local elements = require("../elements")
+local bindScrollbar = require("../modules/scrollbar")
+local createBackgroundBlur = require("../modules/backgroundBlur")
+local createVisibilityFade = require("../modules/visibilityFade")
 
+local vindex = require("../modules/vindex")
 local new = creator.new
 
 local function controls(window, owner, parent, logicalParent)
@@ -28,7 +29,7 @@ local function controls(window, owner, parent, logicalParent)
         return values
     end
 
-    local function options(self, flag, config)
+    local function options(self, flag, config, isToggle)
         if type(flag) == "table" then
             config = flag
             flag = config.flag
@@ -36,14 +37,36 @@ local function controls(window, owner, parent, logicalParent)
 
         if flag ~= nil then
             assert(type(flag) == "string" and flag:match("%S"), "Option flag must be a non-empty string")
-            assert(not window.library.options[flag], "Duplicate option flag: " .. flag)
+            local valid, reason = vindex.validateFlag(flag)
+
+            if not valid then
+                error(reason, 0)
+            end
+
+            local confirmation = window.confirmFlags[flag]
+            assert(
+                (isToggle and confirmation and not confirmation.tab)
+                    or (not window.library.options[flag] and not confirmation),
+                "Duplicate option flag: " .. flag
+            )
         end
 
-        return orderedConfig(self, config), flag
+        local values = orderedConfig(self, config)
+        if flag then
+            values.owner = { connections = {}, tab = owner.tab, getTheme = owner.getTheme }
+        end
+
+        return values, flag
     end
 
-    local function register(self, flag, config, element)
+    local function register(self, flag, config, element, kind)
         if element.value == nil then
+            if flag then
+                for _, connection in config.owner.connections do
+                    table.insert(owner.connections, connection)
+                end
+            end
+
             flag = nil
         end
 
@@ -55,19 +78,37 @@ local function controls(window, owner, parent, logicalParent)
         element.window = window
 
         if flag then
-            owner.flags[flag] = element
-            window.library.options[flag] = element
+            element.vindexKind = kind
+            element.defaultValue = vindex.copy(element.value)
+            element.signalOwner = config.owner
+            window.library.deletedOptions[flag] = nil
+            local reserved = flag:lower()
+
+            if (reserved == "size" or reserved == "position") and not window.reservedWarnings[reserved] then
+                window.reservedWarnings[reserved] = true
+                warn("[VineUI] reset " .. reserved .. " targets the window. Use set to change this flag.")
+            end
+
+            local confirmation = window.confirmFlags[flag]
+            local key = confirmation and confirmation.storageKey or flag
+
+            owner.flags[key] = element
+            window.library.options[key] = element
             local setValue = element.setValue
 
             function element:setValue(value, notify)
                 local previous = self.value
                 local result = table.pack(setValue(self, value, notify))
 
-                if notify ~= false and self.value ~= previous and window.library.options[flag] == self then
-                    window.library:_notifyOptionChanged(flag, self)
+                if notify ~= false and self.value ~= previous and window.library.options[key] == self then
+                    window.library:_notifyOptionChanged(key, self)
                 end
 
                 return table.unpack(result, 1, result.n)
+            end
+
+            if confirmation then
+                vindex.registerConfirmation(window, flag, element)
             end
 
             window.search:refresh()
@@ -159,11 +200,17 @@ local function controls(window, owner, parent, logicalParent)
     end
 
     function container:addToggle(flag, config)
-        config, flag = options(self, flag, config)
+        config, flag = options(self, flag, config, true)
+        local confirmation = flag and window.confirmFlags[flag]
+
+        if confirmation then
+            config.value = confirmation.value
+        end
+
         config.changed = config.onChange
-        local toggle = elements.toggle(owner, parent, config)
+        local toggle = elements.toggle(config.owner, parent, config)
         style(toggle.root)
-        register(self, flag, config, toggle)
+        register(self, flag, config, toggle, "toggle")
         return toggle
     end
 
@@ -174,25 +221,25 @@ local function controls(window, owner, parent, logicalParent)
         end
 
         config.changed = config.onChange
-        local slider = elements.slider(owner, parent, config)
+        local slider = elements.slider(config.owner, parent, config)
         style(slider.root)
-        register(self, flag, config, slider)
+        register(self, flag, config, slider, "slider")
         return slider
     end
 
     function container:addKeybind(flag, config)
         config, flag = options(self, flag, config)
-        local keybind = elements.keybind(window, owner, parent, config)
+        local keybind = elements.keybind(window, config.owner, parent, config)
         style(keybind.root)
-        register(self, flag, config, keybind)
+        register(self, flag, config, keybind, "keybind")
         return keybind
     end
 
     function container:addColorPicker(flag, config)
         config, flag = options(self, flag, config)
-        local picker = elements.colorPicker(owner, parent, config)
+        local picker = elements.colorPicker(config.owner, parent, config)
         style(picker.root)
-        register(self, flag, config, picker)
+        register(self, flag, config, picker, "colorPicker")
         return picker
     end
 
@@ -200,9 +247,9 @@ local function controls(window, owner, parent, logicalParent)
         config, flag = options(self, flag, config)
         config.options = config.options or {}
         config.changed = config.onChange
-        local dropdown = elements.dropdown(owner, parent, config)
+        local dropdown = elements.dropdown(config.owner, parent, config)
         style(dropdown.root)
-        register(self, flag, config, dropdown)
+        register(self, flag, config, dropdown, "dropdown")
         return dropdown
     end
 
@@ -210,7 +257,7 @@ local function controls(window, owner, parent, logicalParent)
         config, flag = options(self, flag, config)
         local control = elements.inputBox(parent, config)
         style(control.root)
-        register(self, flag, config, control)
+        register(self, flag, config, control, "input")
         return control
     end
 
@@ -226,6 +273,16 @@ return function(window, parent, id, title)
         end,
     }
 
+    local entranceScale = 1.03
+    local motionScale = new("UIScale", { Scale = entranceScale })
+    local page = new("Frame", {
+        Name = id .. "Page",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromScale(1, 1),
+        Parent = parent,
+    }, { motionScale })
+
     local root = new("ScrollingFrame", {
         Name = id,
         Visible = false,
@@ -235,7 +292,7 @@ return function(window, parent, id, title)
         CanvasSize = UDim2.fromOffset(0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ClipsDescendants = false,
-        Parent = parent,
+        Parent = page,
         themeTag = { ScrollBarImageColor3 = "color.muted" },
     }, {
         new("UIPadding", {
@@ -246,6 +303,17 @@ return function(window, parent, id, title)
         new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 10) }),
     })
 
+    local blur = createBackgroundBlur(window, "Light")
+    if blur.instance then
+        new("Frame", {
+            Name = "DepthBlur",
+            Size = UDim2.fromScale(1, 1),
+            Interactable = false,
+            ZIndex = 2,
+            Parent = page,
+        }, { blur.instance })
+    end
+
     bindScrollbar(root)
     local tab = controls(window, owner, root)
     owner.tab = tab
@@ -255,43 +323,67 @@ return function(window, parent, id, title)
     tab.title = title
     tab.connections = owner.connections
 
-    local fade = createVisibilityFade(tab, root)
-    local pageTween
+    tab.page = page
+    tab.motionScale = motionScale
 
-    function tab:cancelPageTransition()
-        if pageTween then
-            local motion = pageTween
-            pageTween = nil
-            motion:Cancel()
+    local startAmount, targetAmount = 1, 1
+    local startScale, targetScale = entranceScale, entranceScale
+
+    local function updateMotion(amount)
+        -- Continue from the current scale when a switch reverses mid-transition.
+        local distance = targetAmount - startAmount
+        local progress = distance == 0 and 1 or (amount - startAmount) / distance
+
+        motionScale.Scale = startScale + (targetScale - startScale) * progress
+        if blur.instance then
+            -- Clear the overlay before the outgoing page disappears.
+            local intensity = math.min(amount, (1 - progress) * 4)
+            blur.instance.Transparency = 1 - 0.45 * intensity
         end
     end
 
+    local fade = createVisibilityFade(tab, root, updateMotion)
+
+    function tab:isTransitioning()
+        return fade.animation ~= nil
+    end
+
+    function tab:cancelPageTransition()
+        fade:cancel()
+        fade:reset()
+        blur:setVisible(false)
+    end
+
     function tab:setPageVisible(visible, animate)
-        if not pageTween and root.Visible == visible then
+        if not fade.animation and root.Visible == visible then
             return
         end
 
-        self:cancelPageTransition()
         root.Interactable = visible
-        root.ZIndex = visible and 2 or 1
-        local target = visible and 0 or 1
+        page.ZIndex = visible and 2 or 1
+        startAmount, startScale = fade.amount.Value, motionScale.Scale
+        targetAmount = visible and 0 or 1
+        targetScale = visible and 1 or 0.96
 
         if not animate then
+            self:cancelPageTransition()
             root.Visible = visible
-            fade:reset()
-            fade.amount.Value = target
+            fade.amount.Value = targetAmount
+            motionScale.Scale = visible and 1 or entranceScale
             return
         end
 
         fade:capture()
         root.Visible = true
-        local motion = tween.play(fade.amount, { Value = target }, visible and "pageIn" or "pageOut")
-        pageTween = motion
-        motion.Completed:Once(function(state)
-            if state == Enum.PlaybackState.Completed and pageTween == motion then
-                pageTween = nil
-                root.Visible = visible
-                fade:reset()
+        updateMotion(startAmount)
+        blur:setVisible(true)
+        fade:play(visible, nil, function()
+            root.Visible = visible
+            blur:setVisible(false)
+            fade:reset()
+
+            if not visible then
+                motionScale.Scale = entranceScale
             end
         end)
     end

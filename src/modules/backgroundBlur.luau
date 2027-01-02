@@ -1,4 +1,4 @@
-local creator = require(script.Parent.creator)
+local creator = require("./creator")
 
 return function(window, strength, transparencyToken, themeTag)
     local success, instance = pcall(function()
@@ -11,7 +11,7 @@ return function(window, strength, transparencyToken, themeTag)
         })
     end)
 
-    local effect = { instance = success and instance or nil, visible = false }
+    local effect = { instance = success and instance or nil, visible = false, transparencyToken = transparencyToken }
 
     function effect:setVisible(visible)
         self.visible = visible
@@ -26,10 +26,11 @@ return function(window, strength, transparencyToken, themeTag)
         end
 
         self:setVisible(self.visible)
-        if window and transparencyToken then
+        if window and self.transparencyToken then
             local surface = self.instance.Parent
-            local transparency = window.blurEnabled and creator.get(window:getTheme(), transparencyToken) or 0
+            local transparency = window.blurEnabled and creator.get(window:getTheme(), self.transparencyToken) or 0
             local fade = creator.activeFades[surface]
+
             if fade then
                 fade:setTransparency(surface, "BackgroundTransparency", transparency)
             else

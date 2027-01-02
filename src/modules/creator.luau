@@ -1,5 +1,5 @@
-local defaults = require(script.Parent.defaultProperties)
-local tween = require(script.Parent.tween)
+local defaults = require("./defaultProperties")
+local tween = require("./tween")
 
 local creator = { activeFades = setmetatable({}, { __mode = "kv" }) }
 local themePrefix = "VineUITheme_"

@@ -1,5 +1,5 @@
 NAME_TOOL = "@teribu's Luau Bundler"
-VERSION = "v1.2.0"
+VERSION = "v1.3.0"
 NOTE = "-- Don't try to edit this file, that's stupid."
 MESSAGE = f"""-- This file was @auto-generated using {NAME_TOOL} {VERSION}.
 {NOTE}
@@ -16,80 +16,33 @@ Modules[instance] = function(script, require)
     ...
 end
 ↓
-Rewrite relative requires:
-require("./creator")
-→ require(script.Parent.creator)
-↓
-Generate a single Lua file
-↓
-Recreate the ModuleScript tree at runtime
-↓
-Override require():
-require(instance)
-→ Modules[instance]
-→ Execute module
-↓
-Cache result
-↓
-Return module exports
+Resolve local string paths against each source module at build time.
+The bundle uses root-relative links to load cached module factories.
 """
 
+import posixpath
 import re
 import sys
 from pathlib import Path
 
 requirePattern = re.compile(r'require\s*\(\s*["\']([^"\']+)["\']\s*\)')
 
-def convertRelativeRequire(path: str) -> str:
-    if path.startswith("@game/"):
-        sub_path = path[6:]
-        parts = [p for p in sub_path.split("/") if p]
-        return "game." + ".".join(parts) if parts else "game"
-
-    if path.startswith("@rbx/"):
-        sub_path = path[5:]
-        parts = [p for p in sub_path.split("/") if p]
-        if parts:
-            service_name = parts[0]
-            rest_parts = parts[1:]
-            if rest_parts:
-                return f'game:GetService("{service_name}").' + ".".join(rest_parts)
-            return f'game:GetService("{service_name}")'
-        return "game"
-    if path.startswith("@self/"):
-        sub_path = path[6:]
-        parts = [p for p in sub_path.split("/") if p]
-
-        return "script." + ".".join(parts) if parts else "script"
-
-    if not (path.startswith("./") or path.startswith("../")):
-        return None
-
-    result = ["script", "Parent"]
-
-    while path.startswith("../"):
-        result.append("Parent")
-        path = path[3:]
-
-    if path.startswith("./"):
-        path = path[2:]
-
-    for part in path.split("/"):
-        if part:
-            result.append(part)
-
-    return ".".join(result)
-
-
-def rewriteRequires(source: str) -> str:
+def rewriteRequires(source, modulePath):
     def replacer(match):
         path = match.group(1)
-        resolved = convertRelativeRequire(path)
-
-        if resolved is None:
+        if path.startswith("@self/"):
+            target = posixpath.join(modulePath, path[6:])
+        elif path.startswith(("./", "../")):
+            target = posixpath.join(posixpath.dirname(modulePath), path)
+        else:
             return match.group(0)
 
-        return f"require({resolved})"
+        target = posixpath.normpath(target)
+        if target == ".." or target.startswith("../"):
+            raise ValueError(f"Module path outside bundle: {modulePath} -> {path}")
+
+        link = "@self" if target == "." else f"@self/{target}"
+        return f'require("{link}")'
 
     return requirePattern.sub(replacer, source)
 
@@ -160,15 +113,16 @@ tree = buildTree(inputPath)
 content += f"""]]
 
 local Modules = {{}}
+local Links = {{}}
 local {name} = Instance.new("ModuleScript")
 {name}.Name = "{name}"
 
 """
 
 
-def generateSource(source):
-    source = rewriteRequires(source)
-    source = "\n".join("    " + line for line in source.splitlines())
+def generateSource(source, modulePath):
+    source = rewriteRequires(source, modulePath)
+    source = "\n".join("    " + line if line else "" for line in source.splitlines())
 
     return f"""function(script, require)
 {source}
@@ -176,11 +130,12 @@ end
 """
 
 
-def generateMap(tree, parent):
+def generateMap(tree, parent, parentPath=""):
     global content
 
     for file, source in tree.items():
         content += f"-- {source[3]}"
+        modulePath = posixpath.join(parentPath, source[1])
 
         if source[0] == "Folder":
             kind = (
@@ -192,16 +147,19 @@ def generateMap(tree, parent):
             content += f'\nlocal {file} = Instance.new("{kind}", {parent})\n'
             content += f'{file}.Name = "{source[1]}"\n\n'
 
-            generateMap(source[2], file)
+            generateMap(source[2], file, modulePath)
 
         else:
             if source[1] == "init":
-                content += f"\nModules[{parent}] = {generateSource(source[2])}\n"
-
+                modulePath = parentPath
+                file = parent
             else:
                 content += f"local {file} = Instance.new('ModuleScript', {parent})\n"
                 content += f'{file}.Name = "{source[1]}"\n'
-                content += f"\nModules[{file}] = {generateSource(source[2])}\n"
+
+            link = f"@self/{modulePath}" if modulePath else "@self"
+            content += f'Links["{link}"] = {file}\n'
+            content += f"\nModules[{file}] = {generateSource(source[2], modulePath)}\n"
 
 
 generateMap(tree, name)
@@ -210,7 +168,8 @@ content += f"""local Cache = {{}}
 local Loading = {{}}
 local OldRequire = require
 
-function Require(target)
+local function Require(link)
+    local target = Links[link] or link
     if Modules[target] ~= nil then
         if Cache[target] == Loading then
             error("Circular require detected: " .. target:GetFullName())
@@ -237,8 +196,8 @@ function Require(target)
     return OldRequire(target)
 end
 
-return Require({name})
+return Require("@self")
 """
 
 
-Path(outputPath).write_text(content, encoding="utf-8")
+Path(outputPath).write_bytes(content.encode("utf-8"))

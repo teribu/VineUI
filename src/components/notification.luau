@@ -1,11 +1,12 @@
 local userInputService = game:GetService("UserInputService")
 local textService = game:GetService("TextService")
 
-local creator = require(script.Parent.Parent.modules.creator)
-local tween = require(script.Parent.Parent.modules.tween)
-local text = require(script.Parent.text)
-local createBackgroundBlur = require(script.Parent.Parent.modules.backgroundBlur)
-local createVisibilityFade = require(script.Parent.Parent.modules.visibilityFade)
+local creator = require("../modules/creator")
+local getIcon = require("../modules/getIcon")
+local tween = require("../modules/tween")
+local text = require("./text")
+local createBackgroundBlur = require("../modules/backgroundBlur")
+local createVisibilityFade = require("../modules/visibilityFade")
 
 local new = creator.new
 local addSignal = creator.addSignal
@@ -20,31 +21,39 @@ local padding = 12
 local textGap = 2
 local closeSpace = 34
 
-return function(window, parent, settings)
-    settings = settings or {}
-    local maxWidth = settings.width or defaultWidth
-    local minHeight = settings.minHeight or collapsedHeight
+return function(window, parent)
     local stack = {
+        connections = {},
+        blurEffects = {},
+        blurEnabled = window.blurEnabled,
+        notificationImage = window.notificationImage,
         entries = {},
         closing = {},
         expanded = false,
-        width = maxWidth,
-        windowVisible = parent ~= nil or window.visible,
+        width = defaultWidth,
     }
 
     local order = 0
     local layoutQueued = false
     local destroyed = false
 
+    stack.gui = new("ScreenGui", {
+        Name = "VineUINotifications",
+        DisplayOrder = window.gui.DisplayOrder + 1,
+        ScreenInsets = window.gui.ScreenInsets,
+        ResetOnSpawn = window.gui.ResetOnSpawn,
+        Parent = parent,
+    })
+
     stack.scale = new("UIScale")
     stack.root = new("Frame", {
         Name = "Notifications",
         AnchorPoint = Vector2.new(1, 1),
         Position = UDim2.new(1, -30, 1, -30),
-        Size = UDim2.fromOffset(maxWidth, 0),
+        Size = UDim2.fromOffset(defaultWidth, 0),
         Visible = false,
         ZIndex = window.card.ZIndex,
-        Parent = parent or window.gui,
+        Parent = stack.gui,
     }, { stack.scale })
 
     local function place(entry, position, size)
@@ -173,20 +182,36 @@ return function(window, parent, settings)
                 height += textGap + messageHeight
             end
 
-            entry.contentHeight = math.max(minHeight, height)
+            entry.contentHeight = math.max(collapsedHeight, height)
             entry.copy.Size = UDim2.fromOffset(width, entry.contentHeight)
             queueLayout()
         end)
     end
 
+    function stack:getTheme()
+        return self.theme
+    end
+
+    function stack:applyTheme(theme, blurEnabled, animated)
+        self.theme = table.clone(theme)
+        self.blurEnabled = blurEnabled
+
+        for effect in self.blurEffects do
+            effect:update()
+        end
+
+        creator.setTheme(self.gui, self.theme, animated)
+    end
+
     function stack:resize(scale)
-        local viewport = window.gui.AbsoluteSize
+        self.scale.Scale = scale
+        local viewport = self.gui.AbsoluteSize
+
         if viewport.X <= 0 or viewport.Y <= 0 then
             return
         end
 
-        self.scale.Scale = scale
-        local width = math.clamp((viewport.X - 60) / scale, 1, maxWidth)
+        local width = math.clamp((viewport.X - 60) / scale, 1, defaultWidth)
 
         if width ~= self.width then
             self.width = width
@@ -196,6 +221,21 @@ return function(window, parent, settings)
         end
 
         self:layout()
+    end
+
+    local function destroyIfEmpty()
+        if #stack.entries == 0 and not next(stack.closing) then
+            if stack.detached then
+                stack:destroy()
+            else
+                stack.root.Visible = false
+            end
+        end
+    end
+
+    function stack:detach()
+        self.detached = true
+        destroyIfEmpty()
     end
 
     local function finish(entry)
@@ -208,9 +248,7 @@ return function(window, parent, settings)
             end
 
             entry.slot:Destroy()
-            if #stack.entries == 0 and not next(stack.closing) then
-                stack.root.Visible = false
-            end
+            destroyIfEmpty()
         end
     end
 
@@ -232,23 +270,6 @@ return function(window, parent, settings)
                 onComplete()
             end
         end)
-    end
-
-    function stack:setWindowVisible(visible)
-        if visible == self.windowVisible then
-            return
-        end
-
-        self.windowVisible = visible
-        if not visible and self.expanded then
-            self.expanded = false
-            self:layout()
-        end
-
-        for _, entry in self.entries do
-            entry.root.Interactable = visible
-            present(entry, visible)
-        end
     end
 
     local function close(entry)
@@ -282,8 +303,8 @@ return function(window, parent, settings)
     function stack:push(config)
         config = config or {}
         order += 1
-        local entry = { connections = {}, contentHeight = minHeight }
-        entry.blur = createBackgroundBlur(window, "Heavy", "notification.transparency")
+        local entry = { connections = {}, contentHeight = collapsedHeight }
+        entry.blur = createBackgroundBlur(self, "Heavy", "notification.transparency")
         entry.border = new("UIStroke", { Transparency = 0.42, themeTag = { Color = "color.focusRing" } })
         entry.shadow = new("UIShadow", {
             BlurRadius = UDim.new(0, 16),
@@ -306,7 +327,6 @@ return function(window, parent, settings)
             Position = UDim2.new(1, 0, 1, 18),
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 0,
-            Interactable = self.windowVisible,
             ClipsDescendants = true,
             Parent = entry.slot,
             themeTag = {
@@ -319,12 +339,12 @@ return function(window, parent, settings)
             new("UICorner", { CornerRadius = cornerRadius }),
         })
 
-        if window.notificationImage and window.notificationImage ~= "" then
+        if self.notificationImage and self.notificationImage ~= "" then
             new("ImageLabel", {
                 Name = "NotificationImage",
                 Size = UDim2.fromScale(1, 1),
                 ZIndex = 0,
-                Image = window.notificationImage,
+                Image = self.notificationImage,
                 ImageTransparency = 0.84,
                 ScaleType = Enum.ScaleType.Crop,
                 Parent = entry.root,
@@ -340,7 +360,7 @@ return function(window, parent, settings)
         entry.copy = new("Frame", {
             AnchorPoint = Vector2.new(0, 0.5),
             Position = UDim2.new(0, padding, 0.5, 0),
-            Size = UDim2.fromOffset(math.max(1, self.width - padding - closeSpace), minHeight),
+            Size = UDim2.fromOffset(math.max(1, self.width - padding - closeSpace), collapsedHeight),
             Parent = entry.root,
         }, { entry.layout })
 
@@ -362,13 +382,17 @@ return function(window, parent, settings)
 
         entry.closeButton = new("TextButton", {
             Name = "Dismiss",
-            Text = "×",
-            TextSize = 19,
+            Text = "",
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, -6, 0, 5),
             Size = UDim2.fromOffset(26, 26),
             Parent = entry.root,
-            themeTag = { TextColor3 = "color.muted" },
+        }, {
+            getIcon("x", 16, {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                themeTag = { ImageColor3 = "color.muted" },
+            }),
         })
 
         function entry:close()
@@ -412,7 +436,7 @@ return function(window, parent, settings)
         end)
 
         entry.blur:update()
-        creator.setTheme(entry.root, window:getTheme())
+        creator.setTheme(entry.root, self:getTheme())
         table.insert(self.entries, entry)
 
         if #self.entries > maximum then
@@ -421,11 +445,7 @@ return function(window, parent, settings)
 
         self:layout()
 
-        if self.windowVisible then
-            present(entry, true)
-        else
-            entry.fade:capture()
-        end
+        present(entry, true)
 
         local duration = config.duration == nil and 4.5 or config.duration
         if type(duration) == "number" and duration > 0 then
@@ -445,7 +465,13 @@ return function(window, parent, settings)
     end
 
     function stack:destroy()
+        if destroyed then
+            return
+        end
+
         destroyed = true
+        creator.disconnect(self)
+
         local function dispose(entry)
             entry.closed = true
             stopTimer(entry)
@@ -472,6 +498,7 @@ return function(window, parent, settings)
 
         table.clear(self.entries)
         table.clear(self.closing)
+        self.gui:Destroy()
     end
 
     local function setExpanded(expanded)
@@ -481,12 +508,8 @@ return function(window, parent, settings)
         end
     end
 
-    addSignal(window, userInputService.InputChanged, function(input)
-        if
-            input.UserInputType ~= Enum.UserInputType.MouseMovement
-            or not stack.windowVisible
-            or #stack.entries == 0
-        then
+    addSignal(stack, userInputService.InputChanged, function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement or #stack.entries == 0 then
             return
         end
 
@@ -499,8 +522,12 @@ return function(window, parent, settings)
         )
     end)
 
-    addSignal(window, userInputService.WindowFocusReleased, function()
+    addSignal(stack, userInputService.WindowFocusReleased, function()
         setExpanded(false)
+    end)
+
+    addSignal(stack, stack.gui:GetPropertyChangedSignal("AbsoluteSize"), function()
+        stack:resize(stack.scale.Scale)
     end)
 
     return stack

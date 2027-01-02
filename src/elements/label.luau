@@ -1,4 +1,4 @@
-local field = require(script.Parent.Parent.components.field)
+local field = require("../components/field")
 
 return function(parent, config)
     local frame = field(parent, {

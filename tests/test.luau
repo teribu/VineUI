@@ -7,7 +7,7 @@ local function createExample()
         resizableWindow = true,
         minimizeKey = Enum.KeyCode.LeftControl,
         splashScreen = {
-            title = "<b>VineUI v0.2.0</b>\nFree Edition",
+            title = "<b>VineUI v0.3.0</b>\nFree Edition",
             loadSteps = {
                 {
                     "Preparing window...",
@@ -80,8 +80,23 @@ local function createExample()
         end
     end)
 
-    local dashboard = window:addTab({ id = "dashboard", title = "dashboard" })
-    local settings = window:addTab({ id = "settings", title = "settings" })
+    -- Try these Vindex commands with Ctrl + Space.
+    -- Press Enter or Tab on set, get, reset or delete to browse flags.
+    -- Tab completes a suggestion. Enter runs a completed action.
+    -- reset example.volume
+    -- delete example.volume
+    -- reset size
+    -- reset position
+    -- hide, maximize, close
+    -- get controller.sensitivity
+    -- set controller.sensitivity 40
+    -- set dashboard.period "Last 7 days"
+    -- set controller.actions Jump, Sprint
+    -- set accessibility.profile My profile
+    -- set accessibility.captionColor 7C83FD
+    -- set window.notificationKey N
+    local dashboard = window:addTab({ id = "dashboard", title = "dashboard", icon = "layout-dashboard" })
+    local settings = window:addTab({ id = "settings", title = "settings", icon = "settings" })
 
     local heading, filters = dashboard:addColumns({ weights = { 1.6, 1 }, gap = 12, minWidth = 246 })
     heading:addLabel({
@@ -103,6 +118,7 @@ local function createExample()
         title = "Recent activity",
         columns = { { title = "Event", weight = 1.6 }, { title = "Source" }, { title = "Result" } },
     })
+
     local reports = {
         {
             labels = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" },
@@ -127,30 +143,44 @@ local function createExample()
             },
         },
     }
+
     local function showReport(index)
         local report = reports[index]
         playersMetric:setText(report.players)
         sessionsMetric:setText(report.sessions)
         completionMetric:setText(report.completed)
         local points = {}
+
         for position, value in report.values do
             points[position] =
                 { label = report.labels[position], value = value, highlight = position == #report.values }
         end
+
         activity:setPoints(points)
         recent:setRows(report.rows)
     end
+
     filters:addDropdown("dashboard.period", {
         title = "Date range",
         width = 130,
         options = { "Last 7 days", "Last 30 days" },
         onChange = showReport,
     })
+
     showReport(1)
 
     local sample = settings:addSection({
         name = "ControlExamples",
         title = "Appearance and window",
+    })
+
+    sample:addSlider("example.volume", {
+        title = "Example volume",
+        description = "Try set example.volume 80, reset example.volume or delete example.volume.",
+        min = 0,
+        max = 100,
+        step = 5,
+        value = 35,
     })
 
     sample:addToggle("window.resizable", {
@@ -265,6 +295,12 @@ local function createExample()
         end,
     })
 
+    local confirmations = settings:addSection({ title = "Confirmations" })
+    confirmations:addToggle("dont_ask_again.delete", {
+        title = "Skip delete confirmation",
+        value = false,
+    })
+
     local controller = settings:addSection({ name = "Controller", title = "controller" })
 
     controller:addToggle("controller.vibration", {
@@ -359,11 +395,13 @@ local function createExample()
             window:toggleSearch()
         end,
     })
+
     if type(readfile) == "function" and type(writefile) == "function" and type(isfile) == "function" then
         local SaveManager =
             loadstring(game:HttpGet("https://raw.githubusercontent.com/teribu/VineUI/main/addons/saveManager.luau"))()
         local saves = SaveManager.new(interface, { window = window })
         local ok, reason = saves:load()
+
         if not ok then
             warn("[VineUI saveManager] " .. tostring(reason))
         end
@@ -371,7 +409,7 @@ local function createExample()
 end
 
 interface:createKeySystem({
-    title = "<b>VineUI v0.2.0</b>\nKey System",
+    title = "<b>VineUI v0.3.0</b>\nKey System",
     check = function(key)
         return key == "1"
     end,

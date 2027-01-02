@@ -1,8 +1,8 @@
 local userInputService = game:GetService("UserInputService")
 
-local creator = require(script.Parent.Parent.modules.creator)
-local interaction = require(script.Parent.Parent.modules.interaction)
-local tween = require(script.Parent.Parent.modules.tween)
+local creator = require("../modules/creator")
+local interaction = require("../modules/interaction")
+local tween = require("../modules/tween")
 
 local new = creator.new
 local addSignal = creator.addSignal

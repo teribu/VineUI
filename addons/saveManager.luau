@@ -151,6 +151,18 @@ function saveManager:snapshot()
         end
     end
 
+    -- Keep session-only deletions in later snapshots, including pending saves.
+    for flag, option in self.library.deletedOptions or {} do
+        if self:includes(option) and not self.library.options[flag] then
+            local saved = self.savedValues and self.savedValues[flag]
+            if saved == nil then
+                saved = encodeOption(option)
+            end
+
+            values[flag] = saved
+        end
+    end
+
     return values
 end
 
@@ -183,7 +195,8 @@ end
 function saveManager:historySnapshot()
     local history = {}
     for _, flag in self.library.searchHistory or {} do
-        if self:includes(self.library.options[flag]) then
+        local option = self.library.options[flag] or (self.library.deletedOptions and self.library.deletedOptions[flag])
+        if self:includes(option) then
             table.insert(history, flag)
         end
     end
@@ -199,6 +212,7 @@ function saveManager:restoreHistory(saved)
 
     local options = self.library.options
     local windows = {}
+
     for index = #history, 1, -1 do
         local option = options[history[index]]
         if self:includes(option) then
@@ -210,6 +224,7 @@ function saveManager:restoreHistory(saved)
     for index = math.min(#saved, 10), 1, -1 do
         local flag = saved[index]
         local option = type(flag) == "string" and options[flag]
+
         if self:includes(option) and not table.find(history, flag) then
             windows[option.window] = true
             table.insert(history, 1, flag)
@@ -291,8 +306,11 @@ function saveManager:save()
         self.pending = nil
     end
 
+    local snapshot
     local ok, payload = pcall(function()
-        local data = { version = 2, options = self:snapshot() }
+        snapshot = self:snapshot()
+        local data = { version = 2, options = snapshot }
+
         if self.window then
             data.window = self:windowState()
         else
@@ -318,6 +336,7 @@ function saveManager:save()
         return false, reason or "Storage declined the write"
     end
 
+    self.savedValues = snapshot
     return true
 end
 
@@ -366,10 +385,11 @@ function saveManager:load()
             values = data.options
         end
 
+        self.savedValues = values
         for flag, value in values do
             local option = self.library.options[flag]
             if self:includes(option) and acceptsValue(option, value) then
-                option:setValue(value)
+                option:setValue(value, true)
             end
         end
 

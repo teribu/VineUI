@@ -1,11 +1,11 @@
 local userInputService = game:GetService("UserInputService")
 
-local creator = require(script.Parent.Parent.modules.creator)
-local field = require(script.Parent.Parent.components.field)
-local button = require(script.Parent.Parent.components.button)
-local textInput = require(script.Parent.Parent.components.textInput)
-local tween = require(script.Parent.Parent.modules.tween)
-local metrics = require(script.Parent.Parent.modules.controlMetrics)
+local creator = require("../modules/creator")
+local field = require("../components/field")
+local button = require("../components/button")
+local textInput = require("../components/textInput")
+local tween = require("../modules/tween")
+local metrics = require("../modules/controlMetrics")
 
 local new = creator.new
 local addSignal = creator.addSignal

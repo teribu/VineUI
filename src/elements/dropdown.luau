@@ -1,6 +1,6 @@
-local field = require(script.Parent.Parent.components.field)
-local dropdownControl = require(script.Parent.Parent.components.dropdownControl)
-local metrics = require(script.Parent.Parent.modules.controlMetrics)
+local field = require("../components/field")
+local dropdownControl = require("../components/dropdownControl")
+local metrics = require("../modules/controlMetrics")
 
 return function(owner, parent, config)
     local frame = field(parent, {

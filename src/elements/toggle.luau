@@ -1,10 +1,10 @@
 local userInputService = game:GetService("UserInputService")
 
-local creator = require(script.Parent.Parent.modules.creator)
-local interaction = require(script.Parent.Parent.modules.interaction)
-local tween = require(script.Parent.Parent.modules.tween)
-local field = require(script.Parent.Parent.components.field)
-local switch = require(script.Parent.Parent.components.switch)
+local creator = require("../modules/creator")
+local interaction = require("../modules/interaction")
+local tween = require("../modules/tween")
+local field = require("../components/field")
+local switch = require("../components/switch")
 
 return function(owner, parent, config)
     local frame = field(parent, {

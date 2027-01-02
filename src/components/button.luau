@@ -1,6 +1,7 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local interaction = require(script.Parent.Parent.modules.interaction)
-local tween = require(script.Parent.Parent.modules.tween)
+local creator = require("../modules/creator")
+local getIcon = require("../modules/getIcon")
+local interaction = require("../modules/interaction")
+local tween = require("../modules/tween")
 
 local new = creator.new
 local addSignal = creator.addSignal
@@ -25,7 +26,7 @@ return function(owner, parent, config)
     local button = new("TextButton", {
         Name = config.name or config.text,
         Parent = parent,
-        Text = config.text,
+        Text = config.text or "",
         Size = config.size,
         LayoutOrder = config.order or 0,
         BackgroundTransparency = style.idle,
@@ -39,16 +40,29 @@ return function(owner, parent, config)
         new("UICorner", { CornerRadius = config.cornerRadius or UDim.new(1, 0) }),
     })
 
-    if config.image then
-        new("ImageLabel", {
-            Name = "Icon",
-            Image = config.image,
+    if config.icon or config.image then
+        local properties = {
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(20, 20),
             Parent = button,
             themeTag = { ImageColor3 = style.text },
-        })
+        }
+
+        local icon = getIcon(config.icon, 20, properties)
+        if icon and button.Text ~= "" then
+            button.TextTruncate = Enum.TextTruncate.AtEnd
+            new("UIPadding", {
+                PaddingLeft = UDim.new(0, 32),
+                PaddingRight = UDim.new(0, 8),
+                Parent = button,
+            })
+            icon.Position = UDim2.new(0, -14, 0.5, 0)
+        elseif not icon and config.image then
+            properties.Name = "Icon"
+            properties.Image = config.image
+            properties.Size = UDim2.fromOffset(20, 20)
+            new("ImageLabel", properties)
+        end
     end
 
     local stroke

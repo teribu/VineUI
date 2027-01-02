@@ -1,5 +1,5 @@
-local card = require(script.Parent.card)
-local text = require(script.Parent.Parent.components.text)
+local card = require("./card")
+local text = require("../components/text")
 
 return function(parent, config)
     local root = card(parent, config)

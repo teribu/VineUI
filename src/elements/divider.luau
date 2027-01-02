@@ -1,4 +1,4 @@
-local creator = require(script.Parent.Parent.modules.creator)
+local creator = require("../modules/creator")
 
 return function(parent, config)
     return creator.new("Frame", {

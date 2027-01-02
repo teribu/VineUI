@@ -1,5 +1,5 @@
 local tweenService = game:GetService("TweenService")
-local presets = require(script.Parent.presets)
+local presets = require("./presets")
 
 local tween = {}
 

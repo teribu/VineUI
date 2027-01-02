@@ -1,6 +1,6 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local card = require(script.Parent.card)
-local text = require(script.Parent.Parent.components.text)
+local creator = require("../modules/creator")
+local card = require("./card")
+local text = require("../components/text")
 
 local new = creator.new
 

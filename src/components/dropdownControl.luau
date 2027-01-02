@@ -1,7 +1,8 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local button = require(script.Parent.button)
-local metrics = require(script.Parent.Parent.modules.controlMetrics)
-local tween = require(script.Parent.Parent.modules.tween)
+local creator = require("../modules/creator")
+local getIcon = require("../modules/getIcon")
+local button = require("./button")
+local metrics = require("../modules/controlMetrics")
+local tween = require("../modules/tween")
 
 local new = creator.new
 
@@ -24,6 +25,41 @@ return function(owner, accessory, body, config)
         activate = function()
             dropdown:setOpen(not dropdown.open)
         end,
+    })
+
+    local iconSize, gap = 12, 6
+    local leftPadding = 0.05
+    new("UIPadding", {
+        PaddingLeft = UDim.new(leftPadding, 0),
+        Parent = dropdown.trigger,
+    })
+    new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        HorizontalAlignment = Enum.HorizontalAlignment.Center,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, gap),
+        Parent = dropdown.trigger,
+    })
+    getIcon("chevron-down", iconSize, {
+        LayoutOrder = 2,
+        Parent = dropdown.trigger,
+        themeTag = { ImageColor3 = "color.text" },
+    })
+    local selectionLabel = new("TextLabel", {
+        Name = "SelectionLabel",
+        LayoutOrder = 1,
+        AutomaticSize = Enum.AutomaticSize.X,
+        Size = UDim2.fromOffset(0, metrics.height),
+        TextSize = dropdown.trigger.TextSize,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        Parent = dropdown.trigger,
+        themeTag = { TextColor3 = "color.text" },
+    }, {
+        new("UISizeConstraint", {
+            MaxSize = Vector2.new(math.max(1, width * (1 - leftPadding) - iconSize - gap), metrics.height),
+        }),
     })
 
     local viewport = new("Frame", {
@@ -83,7 +119,7 @@ return function(owner, accessory, body, config)
             label = #labels > 0 and table.concat(labels, ", ") or nil
         end
 
-        dropdown.trigger.Text = (label or "Select an option") .. (dropdown.open and "  ▲" or "  ▼")
+        selectionLabel.Text = label or "Select an option"
     end
 
     function dropdown:setOpen(open)
@@ -204,7 +240,6 @@ return function(owner, accessory, body, config)
         dropdown:setValue(values)
     end
 
-    dropdown.trigger.TextTruncate = Enum.TextTruncate.AtEnd
     for index, option in dropdown.options do
         local row = button(owner, dropdown.list, {
             name = option,

@@ -1,5 +1,5 @@
 return {
     default = "light",
-    dark = require(script.dark),
-    light = require(script.light),
+    dark = require("@self/dark"),
+    light = require("@self/light"),
 }

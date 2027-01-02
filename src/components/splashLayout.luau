@@ -1,5 +1,5 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local createBackgroundBlur = require(script.Parent.Parent.modules.backgroundBlur)
+local creator = require("../modules/creator")
+local createBackgroundBlur = require("../modules/backgroundBlur")
 
 local new = creator.new
 local width, height = 800, 180

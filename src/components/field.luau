@@ -1,5 +1,5 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local text = require(script.Parent.text)
+local creator = require("../modules/creator")
+local text = require("./text")
 
 local new = creator.new
 
@@ -82,9 +82,10 @@ return function(parent, config)
                     name = "Description",
                     text = config.description,
                     textSize = 16,
-                    color = "color.muted",
                     order = 2,
                 })
+
+                field.description:SetAttribute("VineUITheme_TextTransparency", "text.descriptionTransparency")
             end
         end
 

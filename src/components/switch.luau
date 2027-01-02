@@ -1,5 +1,5 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local tween = require(script.Parent.Parent.modules.tween)
+local creator = require("../modules/creator")
+local tween = require("../modules/tween")
 
 local new = creator.new
 
@@ -13,8 +13,7 @@ return function(parent, config)
         Name = config.name or "Toggle",
         Parent = parent,
         Size = UDim2.fromOffset(width, height),
-        BackgroundTransparency = 0,
-        themeTag = { BackgroundColor3 = "switch.off" },
+        themeTag = { BackgroundColor3 = "switch.off", BackgroundTransparency = "toggle.offTransparency" },
     }, { radius })
     local fill = new("Frame", {
         Name = "OnTrack",

@@ -11,8 +11,6 @@ return {
     tabGlide = TweenInfo.new(0.27, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out),
     tabStretch = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     tabShrink = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    pageIn = TweenInfo.new(0.24, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
-    pageOut = TweenInfo.new(0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
     theme = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     notification = TweenInfo.new(0.27, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
     searchHighlight = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In),

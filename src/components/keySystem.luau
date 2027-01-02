@@ -1,7 +1,7 @@
-local creator = require(script.Parent.Parent.modules.creator)
-local createSplashLayout = require(script.Parent.splashLayout)
-local textInput = require(script.Parent.textInput)
-local button = require(script.Parent.button)
+local creator = require("../modules/creator")
+local createSplashLayout = require("./splashLayout")
+local textInput = require("./textInput")
+local button = require("./button")
 
 local new = creator.new
 local buttonSize = 36
@@ -131,7 +131,7 @@ return function(parent, config, library, onAccepted)
         button(owner, row, {
             name = "Copy",
             text = "",
-            image = "rbxassetid://10709812159",
+            icon = "copy",
             size = UDim2.fromOffset(buttonSize, buttonSize),
             cornerRadius = UDim.new(0, 10),
             order = 1,
@@ -142,7 +142,7 @@ return function(parent, config, library, onAccepted)
         button(owner, row, {
             name = "Submit",
             text = "",
-            image = "rbxassetid://10709768347",
+            icon = "arrow-right",
             size = UDim2.fromOffset(buttonSize, buttonSize),
             cornerRadius = UDim.new(0, 10),
             order = 2,
